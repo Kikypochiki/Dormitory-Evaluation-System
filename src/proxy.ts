@@ -1,24 +1,46 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { createMiddlewareClient } from "@supabase/auth-helpers-nextjs";
+import { createServerClient } from "@supabase/ssr";
 
-export async function middleware(req: NextRequest) {
-  const res = NextResponse.next();
+export async function proxy(req: NextRequest) {
+  let res = NextResponse.next({
+    request: req,
+  });
 
   try {
-    const supabase = createMiddlewareClient({ req, res });
-    const { data: { session } } = await supabase.auth.getSession();
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return req.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              req.cookies.set(name, value)
+            );
+            res = NextResponse.next({
+              request: req,
+            });
+            cookiesToSet.forEach(({ name, value, options }) =>
+              res.cookies.set(name, value, options)
+            );
+          },
+        },
+      }
+    );
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     const pathname = req.nextUrl.pathname;
-    console.log("[middleware] path:", pathname);
 
     if (pathname.startsWith("/evaluator")) {
       const pathSegments = pathname.split("/").filter(Boolean);
       const evaluatorId = pathSegments[1];
 
-      console.log("[middleware] extracted evaluatorId:", evaluatorId);
-
       if (!evaluatorId) {
-        console.warn("[middleware] Missing evaluatorId in dynamic route");
         return NextResponse.redirect(new URL("/", req.url));
       }
 
@@ -28,8 +50,6 @@ export async function middleware(req: NextRequest) {
         .eq("id", evaluatorId)
         .maybeSingle();
 
-      console.log("[middleware] evaluator lookup:", evaluator, error);
-
       if (error || !evaluator) {
         return NextResponse.redirect(new URL("/", req.url));
       }
@@ -38,7 +58,7 @@ export async function middleware(req: NextRequest) {
         return NextResponse.redirect(new URL("/", req.url));
       }
 
-      return res; 
+      return res;
     }
 
     const protectedPrefixes = [
@@ -46,21 +66,19 @@ export async function middleware(req: NextRequest) {
       "/dormers",
       "/evaluation",
       "/results",
-      "/settings",
     ];
 
     const isProtected = protectedPrefixes.some((p) => pathname.startsWith(p));
 
-    if (!session && isProtected) {
+    if (!user && isProtected) {
       const loginUrl = new URL("/login", req.url);
       loginUrl.searchParams.set("redirectedFrom", pathname);
-      console.log("[middleware] redirect → login");
       return NextResponse.redirect(loginUrl);
     }
 
     return res;
   } catch (err) {
-    console.error("[middleware] unexpected error", err);
+    console.error("[proxy] unexpected error", err);
     return NextResponse.redirect(new URL("/login", req.url));
   }
 }
@@ -71,7 +89,6 @@ export const config = {
     "/dormers/:path*",
     "/evaluation/:path*",
     "/results/:path*",
-    "/settings/:path*",
-    "/evaluator/:path*"
+    "/evaluator/:path*",
   ],
 };
