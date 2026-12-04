@@ -8,6 +8,8 @@ import { Dormer } from "@/types";
 import { createClient } from "@/lib/supabase/client"
 import { columns } from "./columns";
 import { DormerAddForm } from "./components/dormer-add-form";
+import { DormerCsvImport } from "./components/dormer-csv-import";
+import { Upload } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDormerStatus } from "@/lib/dormer-status";
 
@@ -162,6 +164,16 @@ export default function DormersPage() {
                             ))}
                         </SelectContent>
                     </Select>
+                    <DormerCsvImport
+                        existingDormers={dormersAll}
+                        onSuccess={fetchDormers}
+                        trigger={
+                            <Button variant="outline" className="flex items-center gap-1.5">
+                                <Upload className="h-4 w-4" />
+                                <span className="hidden sm:inline">Import CSV</span>
+                            </Button>
+                        }
+                    />
                     <DormerAddForm onSuccess={fetchDormers} trigger={
                         <Button className="w-full sm:w-auto flex items-center justify-center gap-1">
                             <span className="block sm:hidden">
