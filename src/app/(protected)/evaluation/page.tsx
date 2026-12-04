@@ -262,7 +262,7 @@ export default function EvaluationPage() {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {evaluations.map((evaluation) => (
-                        <Card key={evaluation.id} className="group hover:shadow-md transition-all duration-200 border-muted/60">
+                        <Card key={evaluation.id} className="group hover:shadow-md transition-all duration-200 border-muted/60 shadow-xs">
                             <CardHeader className="pb-3">
                                 <div className="flex justify-between items-start gap-2">
                                     <div className="space-y-1">
@@ -332,7 +332,7 @@ export default function EvaluationPage() {
                                     </DropdownMenu>
                                 </div>
                             </CardHeader>
-                            <CardContent className="pb-3">
+                            <CardContent className="pb-3 space-y-4">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Select
                                         value={evaluation.status}
@@ -357,9 +357,38 @@ export default function EvaluationPage() {
                                             <SelectItem value="closed">Closed</SelectItem>
                                         </SelectContent>
                                     </Select>
-                                    <Badge variant="secondary" className="bg-secondary/50">
+                                    <Badge variant="secondary" className="bg-secondary/70">
                                         {evaluation.semester === '1' ? '1st Semester' : evaluation.semester === '2' ? '2nd Semester' : 'Unknown Semester'}
                                     </Badge>
+                                </div>
+                                <div className="grid grid-cols-3 gap-1.5 pt-1">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 text-xs px-2"
+                                        onClick={() => setActiveDialog({ type: "criteria", evaluation })}
+                                    >
+                                        <FileText className="h-3.5 w-3.5 mr-1 text-primary" />
+                                        Criteria
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 text-xs px-2"
+                                        onClick={() => setActiveDialog({ type: "evaluators", evaluation })}
+                                    >
+                                        <Users className="h-3.5 w-3.5 mr-1 text-sky-600" />
+                                        Evaluators
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 text-xs px-2"
+                                        onClick={() => setActiveDialog({ type: "objective", evaluation })}
+                                    >
+                                        <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-amber-600" />
+                                        Objective
+                                    </Button>
                                 </div>
                             </CardContent>
                             <CardFooter className="pt-2 pb-4 text-xs text-muted-foreground border-t bg-muted/20">

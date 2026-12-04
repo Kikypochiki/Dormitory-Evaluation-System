@@ -39,6 +39,8 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
+import { Progress } from "@/components/ui/progress"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { EvaluationEdit } from "../components/evaluation-edit"
 import {
   Pagination,
@@ -382,6 +384,16 @@ export default function EvaluatorPage() {
     }
   }
 
+  const totalToEvaluate = Math.max(0, dormers.length - (evaluatorDormerId ? 1 : 0))
+  const evaluatedCount = evaluatedDormers.filter((id) => id !== evaluatorDormerId).length
+  const progressPercent =
+    totalToEvaluate > 0 ? Math.min(100, Math.round((evaluatedCount / totalToEvaluate) * 100)) : 0
+  const allCompleted = totalToEvaluate > 0 && evaluatedCount >= totalToEvaluate
+  const evaluatorDormer = useMemo(
+    () => dormers.find((d) => d.id === evaluatorDormerId) ?? null,
+    [dormers, evaluatorDormerId]
+  )
+
   if (loading || isDormersLoading) {
     return (
       <div className="flex h-[100dvh] w-full items-center justify-center bg-muted/30">
@@ -391,39 +403,50 @@ export default function EvaluatorPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-gradient-to-b from-background to-muted/20 pb-6 relative font-sans selection:bg-primary/10">
-      <div className="sticky top-0 z-20 backdrop-blur-md bg-background/80 border-b shadow-sm supports-[backdrop-filter]:bg-background/60">
-        <div className="max-w-3xl mx-auto p-4 flex items-center justify-between">
-          <div className="flex flex-col">
-            <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-              Dormitory Evaluation System
+    <div className="min-h-[100dvh] bg-muted/35 pb-8 relative font-sans selection:bg-primary/10">
+      <div className="sticky top-0 z-20 backdrop-blur-md bg-background/85 border-b shadow-2xs supports-[backdrop-filter]:bg-background/70">
+        <div className="max-w-3xl mx-auto p-4 pb-3 flex items-center justify-between gap-3">
+          <div className="flex flex-col min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-primary to-emerald-500 bg-clip-text text-transparent truncate">
+              Dormitory Evaluation
             </h1>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground">
-              <div className="flex items-center gap-1">
-                <span className="inline-block size-2 rounded-full bg-green-500 animate-pulse" />
-                Evaluator: <span className="text-foreground">{periodEvaluatorId ?? "—"}</span>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted-foreground mt-0.5">
+              <div className="flex items-center gap-1.5">
+                <span className="inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-foreground font-medium">
+                  {evaluatorDormer
+                    ? `${evaluatorDormer.first_name} ${evaluatorDormer.last_name}`
+                    : "Evaluator"}
+                </span>
               </div>
-              <div className="hidden sm:block h-3 w-px bg-border" />
+              <span className="text-muted-foreground/40">•</span>
               <div className="flex items-center gap-1">
-                <span>Evaluated:</span>
-                <span className="text-foreground font-semibold">
-                  {evaluatedDormers.length}
+                <span className="text-foreground font-semibold tabular-nums">
+                  {evaluatedCount} / {totalToEvaluate}
                 </span>
-                <span className="text-muted-foreground/60">/</span>
-                <span className="text-foreground font-semibold">
-                  {Math.max(0, dormers.length - (evaluatorDormerId ? 1 : 0))}
-                </span>
+                <span>evaluated ({progressPercent}%)</span>
               </div>
             </div>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setExitDialogOpen(true)}
-            className="hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
-          >
-            Exit
-          </Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ThemeToggle />
+            <Button
+              size="sm"
+              variant={allCompleted ? "default" : "outline"}
+              onClick={() => setExitDialogOpen(true)}
+              className={
+                allCompleted
+                  ? "shadow-xs"
+                  : "hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+              }
+            >
+              {allCompleted ? "Finish & Exit" : "Exit"}
+            </Button>
+          </div>
+        </div>
+
+        <div className="max-w-3xl mx-auto px-4 pb-3">
+          <Progress value={progressPercent} className="h-2" />
         </div>
 
         <div className="max-w-3xl mx-auto px-4 pb-3 flex flex-col sm:flex-row gap-2">
@@ -509,54 +532,40 @@ export default function EvaluatorPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto pl-[4rem] sm:pl-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto pl-[4rem] sm:pl-0">
                     {!isSelf && (
                       alreadyEvaluated ? (
-                        <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400 gap-1 pr-3">
-                          <Check className="h-3 w-3" /> Done
-                        </Badge>
+                        <>
+                          <Badge variant="outline" className="text-emerald-600 border-emerald-200 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-400 gap-1 pr-2.5">
+                            <Check className="h-3 w-3" /> Done
+                          </Badge>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1.5 text-xs"
+                            onClick={() => {
+                              setEditTargetDormerId(d.id)
+                              setEditDialogOpen(true)
+                            }}
+                          >
+                            <Edit className="h-3.5 w-3.5" />
+                            Edit
+                          </Button>
+                        </>
                       ) : (
-                        <Badge variant="secondary" className="text-xs bg-muted text-muted-foreground hover:bg-muted">Pending</Badge>
-                      )
-                    )}
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground group-hover:text-foreground">
-                          <span className="sr-only">Open menu</span>
-                          <MoreHorizontal className="h-5 w-5" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-48">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onSelect={() => {
-                            if (alreadyEvaluated || isSelf) return
+                        <Button
+                          size="sm"
+                          className="h-8 gap-1.5 text-xs shadow-2xs"
+                          onClick={() => {
                             setSelectedDormer(d)
                             setDialogOpen(true)
                           }}
-                          disabled={alreadyEvaluated || isSelf}
-                          className="gap-2 cursor-pointer"
                         >
-                          <NotebookText className="h-4 w-4" />
+                          <NotebookText className="h-3.5 w-3.5" />
                           Evaluate
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onSelect={() => {
-                            setEditTargetDormerId(d.id)
-                            setEditDialogOpen(true)
-                          }}
-                          disabled={isSelf}
-                          className="gap-2 cursor-pointer"
-                        >
-                          <Edit className="h-4 w-4" />
-                          Edit Details
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-
-
+                        </Button>
+                      )
+                    )}
                   </div>
                 </li>
               )
@@ -622,7 +631,36 @@ export default function EvaluatorPage() {
                       </p>
                     )}
 
-                    <div className="relative mt-1.5">
+                    <div className="space-y-2.5 mt-1.5">
+                      {typeof pc.max_score === "number" && pc.max_score >= 1 && pc.max_score <= 10 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {Array.from({ length: pc.max_score }, (_, i) => i + 1).map((n) => {
+                            const selected = Number(scores[pc.id]) === n && scores[pc.id] !== ""
+                            return (
+                              <Button
+                                key={n}
+                                type="button"
+                                size="sm"
+                                variant={selected ? "default" : "outline"}
+                                className="h-9 min-w-[2.25rem] px-2.5 font-semibold tabular-nums"
+                                onClick={() => handleScoreChange(pc.id, String(n))}
+                              >
+                                {n}
+                              </Button>
+                            )
+                          })}
+                        </div>
+                      ) : typeof pc.max_score === "number" && pc.max_score > 10 ? (
+                        <input
+                          type="range"
+                          min={0}
+                          max={pc.max_score}
+                          step={1}
+                          value={scores[pc.id] !== undefined && scores[pc.id] !== "" ? Number(scores[pc.id]) : 0}
+                          onChange={(e) => handleScoreChange(pc.id, e.target.value)}
+                          className="w-full accent-primary cursor-pointer"
+                        />
+                      ) : null}
                       <Input
                         id={`criteria-${pc.id}`}
                         type="text"
@@ -630,7 +668,7 @@ export default function EvaluatorPage() {
                         placeholder={`0 - ${pc.max_score}`}
                         value={scores[pc.id] !== undefined ? scores[pc.id] : ""}
                         onChange={(e) => handleScoreChange(pc.id, e.target.value)}
-                        className="h-12 text-lg font-medium tabular-nums pl-4"
+                        className="h-11 text-base font-medium tabular-nums pl-4"
                       />
                     </div>
                   </div>

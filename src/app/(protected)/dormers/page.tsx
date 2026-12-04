@@ -88,6 +88,12 @@ export default function DormersPage() {
         setDormers(finalDormers)
     }, [finalDormers])
 
+    const activeCount = React.useMemo(
+        () => dormersAll.filter((d) => getDormerStatus(d) === "active").length,
+        [dormersAll]
+    )
+    const archivedCount = dormersAll.length - activeCount
+
     if (loading) {
         return (
             <div className="p-6 sm:p-8 lg:p-10 w-full space-y-8">
@@ -128,12 +134,13 @@ export default function DormersPage() {
     }
 
     return (
-        <div className="p-6 sm:p-8 lg:p-10 w-full space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-primary">Dormers</h1>
-                    <p className="text-sm text-muted-foreground">List of dormitory residents</p>
-                </div>
+        <div className="p-6 sm:p-8 lg:p-10 w-full space-y-6">
+            <div>
+                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Dormers</h1>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                    {activeCount} active resident{activeCount !== 1 ? "s" : ""} across {rooms.length} room{rooms.length !== 1 ? "s" : ""}
+                    {archivedCount > 0 ? ` · ${archivedCount} archived` : ""}
+                </p>
             </div>
             <div className="flex flex-row justify-between gap-2">
                 <Input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search dormers..." className="max-w-sm" />

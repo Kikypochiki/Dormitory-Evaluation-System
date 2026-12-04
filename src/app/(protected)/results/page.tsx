@@ -413,11 +413,19 @@ export default function ResultsPage() {
                                                 </div>
                                             </div>
 
-                                            <div className="text-right">
-                                                <div className="text-2xl font-bold text-primary">
+                                            <div className="text-right min-w-[90px]">
+                                                <div className="text-2xl font-bold text-primary tabular-nums">
                                                     {result.total_weighted_score.toFixed(2)}
                                                 </div>
-                                                <div className="text-xs text-muted-foreground">
+                                                <div className="mt-1 h-1.5 w-20 ml-auto rounded-full bg-muted overflow-hidden">
+                                                    <div
+                                                        className={`h-full rounded-full ${isEvicted ? "bg-destructive" : "bg-primary"}`}
+                                                        style={{
+                                                            width: `${Math.min(100, Math.max(4, Math.round(result.total_weighted_score)))}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                                <div className="text-[11px] text-muted-foreground mt-0.5">
                                                     Total Score
                                                 </div>
                                             </div>

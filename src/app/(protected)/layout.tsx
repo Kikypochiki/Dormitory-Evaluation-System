@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { AdminHeader } from "@/components/admin-header";
 
 export const metadata: Metadata = {
   title: "Dormitory Evaluation System",
@@ -15,9 +16,9 @@ export default function ProtectedLayout({
   return (
     <SidebarProvider defaultOpen={false}>
       <AppSidebar />
-      <SidebarInset>
-        <SidebarTrigger />
-        {children}
+      <SidebarInset className="bg-muted/35 min-h-screen">
+        <AdminHeader />
+        <div className="flex-1">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

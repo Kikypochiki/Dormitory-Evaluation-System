@@ -44,13 +44,14 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarContent>
-        <SidebarHeader>
-
-          <div className="flex items-center">
-            <ClipboardCheck className="h-4 w-4 m-2 text-primary" />
-            <h1 className="text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+        <SidebarHeader className="py-3">
+          <div className="flex items-center gap-2.5 px-1">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <ClipboardCheck className="h-4 w-4" />
+            </div>
+            <span className="min-w-0 text-xs font-semibold leading-snug text-sidebar-foreground group-data-[collapsible=icon]:hidden">
               Dormitory Evaluation System
-            </h1>
+            </span>
           </div>
         </SidebarHeader>
 

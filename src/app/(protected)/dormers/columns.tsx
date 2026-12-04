@@ -82,7 +82,19 @@ export const columns: ColumnDef<Dormer>[] = [
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       )
-    }
+    },
+    cell: ({ row }: { row: Row<Dormer> }) => {
+      const d = row.original
+      const initials = `${d.first_name?.[0] ?? ""}${d.last_name?.[0] ?? ""}`.toUpperCase()
+      return (
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[11px] font-semibold">
+            {initials || "?"}
+          </div>
+          <span className="font-medium">{d.first_name}</span>
+        </div>
+      )
+    },
   },
   {
     accessorKey: "last_name",
@@ -113,6 +125,20 @@ export const columns: ColumnDef<Dormer>[] = [
     },
     cell: ({ row }: { row: Row<Dormer> }) => {
       return <div className="max-w-[200px] truncate">{row.getValue("email")}</div>
+    },
+  },
+  {
+    accessorKey: "room",
+    header: "Room",
+    cell: ({ row }: { row: Row<Dormer> }) => {
+      const room = row.original.room
+      return room ? (
+        <Badge variant="secondary" className="font-normal">
+          Room {room}
+        </Badge>
+      ) : (
+        <span className="text-muted-foreground text-xs">—</span>
+      )
     },
   },
   {
