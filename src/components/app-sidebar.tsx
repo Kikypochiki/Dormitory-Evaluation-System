@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { usePathname } from "next/navigation"
 import { Home, Users, FileText, BarChart } from "lucide-react"
 
@@ -19,7 +20,6 @@ import {
 
 import { NavUser } from "@/components/nav-user"
 import useUser from "@/hooks/useUser"
-import { ClipboardCheck } from "lucide-react"
 import { User } from "@supabase/supabase-js"
 
 // Menu items.
@@ -46,9 +46,14 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarHeader className="py-3">
           <div className="flex items-center gap-2.5 px-1">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <ClipboardCheck className="h-4 w-4" />
-            </div>
+            <Image
+              src="/logo.png"
+              alt="Dormitory Evaluation System logo"
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 rounded-md"
+              priority
+            />
             <span className="min-w-0 text-xs font-semibold leading-snug text-sidebar-foreground group-data-[collapsible=icon]:hidden">
               Dormitory Evaluation System
             </span>

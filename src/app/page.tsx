@@ -1,13 +1,11 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { isSignupAllowed } from "@/lib/auth";
 import {
   BarChart3,
   CheckCircle2,
-  ClipboardCheck,
-  Layout,
   ShieldCheck,
-  Users
 } from "lucide-react";
 
 export default function Home() {
@@ -17,10 +15,15 @@ export default function Home() {
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-8">
-            <Link href="/" className="flex items-center gap-2 font-bold text-xl">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <ClipboardCheck className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
+            <Link href="/" className="flex items-center gap-2.5 font-bold text-xl">
+              <Image
+                src="/logo.png"
+                alt="Dormitory Evaluation System logo"
+                width={32}
+                height={32}
+                className="h-8 w-8 rounded-lg"
+                priority
+              />
               <span className="text-base sm:text-xl">Dormitory Evaluation System</span>
             </Link>
           </div>

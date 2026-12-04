@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useMemo } from "react"
+import Image from "next/image"
 import { useParams, useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { storeResultsPerDormer } from "@/lib/store-results"
@@ -406,25 +407,35 @@ export default function EvaluatorPage() {
     <div className="min-h-[100dvh] bg-muted/35 pb-8 relative font-sans selection:bg-primary/10">
       <div className="sticky top-0 z-20 backdrop-blur-md bg-background/85 border-b shadow-2xs supports-[backdrop-filter]:bg-background/70">
         <div className="max-w-3xl mx-auto p-4 pb-3 flex items-center justify-between gap-3">
-          <div className="flex flex-col min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-primary to-emerald-500 bg-clip-text text-transparent truncate">
-              Dormitory Evaluation
-            </h1>
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted-foreground mt-0.5">
-              <div className="flex items-center gap-1.5">
-                <span className="inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-foreground font-medium">
-                  {evaluatorDormer
-                    ? `${evaluatorDormer.first_name} ${evaluatorDormer.last_name}`
-                    : "Evaluator"}
-                </span>
-              </div>
-              <span className="text-muted-foreground/40">•</span>
-              <div className="flex items-center gap-1">
-                <span className="text-foreground font-semibold tabular-nums">
-                  {evaluatedCount} / {totalToEvaluate}
-                </span>
-                <span>evaluated ({progressPercent}%)</span>
+          <div className="flex items-center gap-3 min-w-0">
+            <Image
+              src="/logo.png"
+              alt="Dormitory Evaluation System logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 rounded-lg"
+              priority
+            />
+            <div className="flex flex-col min-w-0">
+              <h1 className="text-base sm:text-xl font-bold leading-snug tracking-tight text-foreground">
+                Dormitory Evaluation System
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted-foreground mt-0.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-foreground font-medium">
+                    {evaluatorDormer
+                      ? `${evaluatorDormer.first_name} ${evaluatorDormer.last_name}`
+                      : "Evaluator"}
+                  </span>
+                </div>
+                <span className="text-muted-foreground/40">•</span>
+                <div className="flex items-center gap-1">
+                  <span className="text-foreground font-semibold tabular-nums">
+                    {evaluatedCount} / {totalToEvaluate}
+                  </span>
+                  <span>evaluated ({progressPercent}%)</span>
+                </div>
               </div>
             </div>
           </div>
