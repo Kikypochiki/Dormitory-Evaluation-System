@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
+import { isSignupAllowed } from "@/lib/auth"
 import { toast } from "sonner"
 
 export function SignupForm({
@@ -27,6 +28,27 @@ export function SignupForm({
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const supabase = createClient();
+  const signupAllowed = isSignupAllowed();
+
+  if (!signupAllowed) {
+    return (
+      <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <Card>
+          <CardHeader className="text-center">
+            <CardTitle className="text-xl">Registration Restricted</CardTitle>
+            <CardDescription>
+              Public account registration is disabled. Please contact a dormitory administrator for access.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="text-center">
+            <a href="/login" className="text-sm font-medium text-primary underline underline-offset-4">
+              Return to Sign In
+            </a>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const handleSignup = async (e: React.FormEvent) => {
   e.preventDefault();

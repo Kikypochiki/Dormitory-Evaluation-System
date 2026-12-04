@@ -15,9 +15,10 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import React, { useState } from "react"
-import { useRouter } from "next/navigation"
+import React, { useState, useEffect } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { isSignupAllowed } from "@/lib/auth"
 import { toast } from "sonner"
 
 export function LoginForm({
@@ -27,7 +28,16 @@ export function LoginForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabase = createClient();
+  const signupAllowed = isSignupAllowed();
+  const isUnauthorized = searchParams.get("error") === "unauthorized";
+
+  useEffect(() => {
+    if (isUnauthorized) {
+      toast.error("Access denied. Administrator privileges are required.");
+    }
+  }, [isUnauthorized]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,9 +100,11 @@ export function LoginForm({
                 >
                   Login
                 </Button>
-                <FieldDescription className="text-center">
-                  Don&apos;t have an account? <a href="/signup">Sign up</a>
-                </FieldDescription>
+                {signupAllowed && (
+                  <FieldDescription className="text-center">
+                    Don&apos;t have an account? <a href="/signup">Sign up</a>
+                  </FieldDescription>
+                )}
               </Field>
             </FieldGroup>
           </form>

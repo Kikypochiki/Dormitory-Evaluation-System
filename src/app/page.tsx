@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { isSignupAllowed } from "@/lib/auth";
 import {
   BarChart3,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 
 export default function Home() {
+  const signupAllowed = isSignupAllowed();
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -28,9 +30,11 @@ export default function Home() {
                 Sign In
               </Button>
             </Link>
-            <Link href="/signup">
-              <Button>Sign Up</Button>
-            </Link>
+            {signupAllowed && (
+              <Link href="/signup">
+                <Button>Sign Up</Button>
+              </Link>
+            )}
           </div>
         </div>
       </header>

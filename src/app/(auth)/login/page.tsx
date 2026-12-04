@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { ClipboardCheck } from "lucide-react"
 
 import { LoginForm } from "@/components/login-form"
@@ -12,7 +13,9 @@ export default function LoginPage() {
           </div>
           Dormitory Evaluation System
         </a>
-        <LoginForm />
+        <Suspense fallback={null}>
+          <LoginForm />
+        </Suspense>
       </div>
     </div>
   )

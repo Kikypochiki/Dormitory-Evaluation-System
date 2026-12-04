@@ -27,11 +27,51 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import { toast } from "sonner"
 
 export default function EvaluationPage() {
     const supabase = React.useMemo(() => createClient(), [])
     const [evaluations, setEvaluations] = React.useState<EvaluationPeriod[]>([])
     const [isLoading, setIsLoading] = React.useState(true)
+    const [updatingStatusId, setUpdatingStatusId] = React.useState<string | null>(null)
+
+    const handleStatusChange = async (
+        evaluationId: string,
+        newStatus: EvaluationPeriod['status']
+    ) => {
+        setUpdatingStatusId(evaluationId)
+        try {
+            const { error } = await supabase
+                .from("evaluation_period")
+                .update({ status: newStatus })
+                .eq("id", evaluationId)
+
+            if (error) {
+                console.error("Error updating evaluation status:", error)
+                toast.error("Failed to update session status")
+                return
+            }
+
+            setEvaluations((prev) =>
+                prev.map((ev) =>
+                    ev.id === evaluationId ? { ...ev, status: newStatus } : ev
+                )
+            )
+            toast.success(`Session status updated to ${newStatus}`)
+        } catch (error) {
+            console.error("Unexpected error updating status:", error)
+            toast.error("Failed to update session status")
+        } finally {
+            setUpdatingStatusId(null)
+        }
+    }
 
     const fetchEvaluations = React.useCallback(async () => {
         setIsLoading(true)
@@ -227,11 +267,30 @@ export default function EvaluationPage() {
                                 </div>
                             </CardHeader>
                             <CardContent className="pb-3">
-                                <div className="flex flex-wrap gap-2">
-                                    <Badge variant="outline" className={`${getStatusColor(evaluation.status)} border`}>
-                                        {getStatusIcon(evaluation.status)}
-                                        <span className="capitalize">{evaluation.status}</span>
-                                    </Badge>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Select
+                                        value={evaluation.status}
+                                        onValueChange={(value) =>
+                                            handleStatusChange(
+                                                evaluation.id,
+                                                value as EvaluationPeriod['status']
+                                            )
+                                        }
+                                        disabled={updatingStatusId === evaluation.id}
+                                    >
+                                        <SelectTrigger
+                                            size="sm"
+                                            className={`h-7 w-auto gap-1.5 rounded-full px-2.5 text-xs font-medium border shadow-none ${getStatusColor(evaluation.status)}`}
+                                        >
+                                            {getStatusIcon(evaluation.status)}
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="pending">Pending</SelectItem>
+                                            <SelectItem value="active">Active</SelectItem>
+                                            <SelectItem value="closed">Closed</SelectItem>
+                                        </SelectContent>
+                                    </Select>
                                     <Badge variant="secondary" className="bg-secondary/50">
                                         {evaluation.semester === '1' ? '1st Semester' : evaluation.semester === '2' ? '2nd Semester' : 'Unknown Semester'}
                                     </Badge>
