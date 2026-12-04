@@ -34,7 +34,6 @@ import { isDormerActive } from "@/lib/dormer-status"
 export function ManageEvaluators({
     evaluationId,
     trigger,
-    onSuccess,
     open: controlledOpen,
     onOpenChange: controlledOnOpenChange,
 }: {
@@ -143,8 +142,26 @@ export function ManageEvaluators({
     }, [evaluationId])
 
     React.useEffect(() => {
-        fetchEvaluatorsIDs()
-    }, [fetchEvaluatorsIDs])
+        let active = true
+        const load = async () => {
+            const { data, error } = await supabase
+                .from("period_evaluators")
+                .select("*")
+                .eq("evaluation_period_id", evaluationId)
+            if (!active) return
+            if (error) {
+                console.error("Error fetching evaluators:", error)
+                setEvaluatorsIDs([])
+            } else {
+                setEvaluatorsIDs(data as PeriodEvaluators[])
+            }
+            setIsLoadingEvaluators(false)
+        }
+        void load()
+        return () => {
+            active = false
+        }
+    }, [evaluationId, supabase])
 
     const handleEvaluatorSelect = React.useCallback((evaluatorId: string) => {
         setSelectedEvaluators(prevSelected => {

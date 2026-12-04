@@ -154,9 +154,33 @@ export default function ResultsPage() {
     }
 
     React.useEffect(() => {
-        fetchEvaluationPeriods()
-        fetchDormers()
-    }, [])
+        let active = true
+        const load = async () => {
+            const [periodsRes, dormersRes] = await Promise.all([
+                supabase
+                    .from('evaluation_period')
+                    .select('*')
+                    .order('created_at', { ascending: false }),
+                supabase.from('dormers').select('*'),
+            ])
+            if (!active) return
+            if (periodsRes.error) {
+                console.error("Error fetching periods:", periodsRes.error)
+                toast.error("Failed to fetch evaluation periods")
+            } else {
+                setEvaluationPeriods((periodsRes.data ?? []) as EvaluationPeriod[])
+            }
+            if (dormersRes.error) {
+                console.error("Error fetching dormers:", dormersRes.error)
+            } else {
+                setDormers((dormersRes.data ?? []) as Dormer[])
+            }
+        }
+        void load()
+        return () => {
+            active = false
+        }
+    }, [supabase])
 
     const uniqueRooms = React.useMemo(() => {
         const rooms = new Set<string>()

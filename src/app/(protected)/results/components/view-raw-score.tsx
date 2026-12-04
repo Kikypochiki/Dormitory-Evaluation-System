@@ -16,80 +16,117 @@ import { Loader2, Copy } from "lucide-react"
 import { toast } from "sonner"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
+interface CriteriaScoreRow {
+    total_score: number
+    period_criteria?: {
+        weight?: number | null
+        criteria?: {
+            name?: string | null
+            description?: string | null
+        } | null
+    } | null
+}
+
+interface RawSubjectiveRow {
+    score: number
+    period_evaluator?: {
+        dormer_id?: string | null
+    } | null
+    period_criteria?: {
+        criteria?: {
+            name?: string | null
+        } | null
+    } | null
+}
+
+interface RawObjectiveRow {
+    score: number
+    period_criteria?: {
+        criteria?: {
+            name?: string | null
+        } | null
+    } | null
+}
+
 export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer: Dormer, trigger: React.ReactNode, evaluation_period_id: string }) {
-    const [scores, setScores] = useState<any[]>([])
-    const [rawSubjective, setRawSubjective] = useState<any[]>([])
-    const [rawObjective, setRawObjective] = useState<any[]>([])
+    const [open, setOpen] = useState(false)
+    const [scores, setScores] = useState<CriteriaScoreRow[]>([])
+    const [rawSubjective, setRawSubjective] = useState<RawSubjectiveRow[]>([])
+    const [rawObjective, setRawObjective] = useState<RawObjectiveRow[]>([])
     const [loading, setLoading] = useState(false)
-    const supabase = createClient()
+    const supabase = React.useMemo(() => createClient(), [])
 
     useEffect(() => {
+        if (!open || !evaluation_period_id || !dormer.id) return
+        let cancelled = false
+
         const fetchScores = async () => {
             setLoading(true)
-            const { data: criteriaData, error: criteriaError } = await supabase
-                .from('results_per_criteria')
-                .select(`
-                    total_score,
-                    period_criteria:period_criteria_id (
-                        weight,
-                        criteria:criterion_id (
-                            name,
-                            description
+            const [criteriaRes, subRes, objRes] = await Promise.all([
+                supabase
+                    .from('results_per_criteria')
+                    .select(`
+                        total_score,
+                        period_criteria:period_criteria_id (
+                            weight,
+                            criteria:criterion_id (
+                                name,
+                                description
+                            )
                         )
-                    )
-                `)
-                .eq('target_dormer_id', dormer.id)
-                .eq('evaluation_period_id', evaluation_period_id)
+                    `)
+                    .eq('target_dormer_id', dormer.id)
+                    .eq('evaluation_period_id', evaluation_period_id),
+                supabase
+                    .from('subjective_scores')
+                    .select(`
+                        score,
+                        period_evaluator:period_evaluator_id (
+                            dormer_id
+                        ),
+                        period_criteria:period_criteria_id (
+                            criteria:criterion_id (name)
+                        )
+                    `)
+                    .eq('target_dormer_id', dormer.id)
+                    .eq('evaluation_period_id', evaluation_period_id),
+                supabase
+                    .from('objective_scores')
+                    .select(`
+                        score,
+                        period_criteria:period_criteria_id (
+                            criteria:criterion_id (name)
+                        )
+                    `)
+                    .eq('target_dormer_id', dormer.id)
+                    .eq('evaluation_period_id', evaluation_period_id),
+            ])
 
-            if (!criteriaError && criteriaData) {
-                setScores(criteriaData)
+            if (cancelled) return
+
+            if (!criteriaRes.error && criteriaRes.data) {
+                setScores(criteriaRes.data as unknown as CriteriaScoreRow[])
             }
-            const { data: subData, error: subError } = await supabase
-                .from('subjective_scores')
-                .select(`
-                    score,
-                    period_evaluator:period_evaluator_id (
-                        dormer_id
-                    ),
-                    period_criteria:period_criteria_id (
-                        criteria:criterion_id (name)
-                    )
-                `)
-                .eq('target_dormer_id', dormer.id)
-                .eq('evaluation_period_id', evaluation_period_id)
-
-            if (!subError && subData) {
-                setRawSubjective(subData)
+            if (!subRes.error && subRes.data) {
+                setRawSubjective(subRes.data as unknown as RawSubjectiveRow[])
             }
-
-            const { data: objData, error: objError } = await supabase
-                .from('objective_scores')
-                .select(`
-                    score,
-                    period_criteria:period_criteria_id (
-                        criteria:criterion_id (name)
-                    )
-                `)
-                .eq('target_dormer_id', dormer.id)
-                .eq('evaluation_period_id', evaluation_period_id)
-
-            if (!objError && objData) {
-                setRawObjective(objData)
+            if (!objRes.error && objRes.data) {
+                setRawObjective(objRes.data as unknown as RawObjectiveRow[])
             }
 
             setLoading(false)
         }
 
-        if (evaluation_period_id && dormer.id) {
-            fetchScores()
+        void fetchScores()
+        return () => {
+            cancelled = true
         }
-    }, [dormer.id, evaluation_period_id, supabase])
+    }, [open, dormer.id, evaluation_period_id, supabase])
 
     const groupedSubjective = React.useMemo(() => {
-        const grouped: Record<string, any[]> = {}
+        const grouped: Record<string, RawSubjectiveRow[]> = {}
         rawSubjective.forEach(score => {
             const evaluatorId = score.period_evaluator?.dormer_id || 'Unknown'
-
             if (!grouped[evaluatorId]) {
                 grouped[evaluatorId] = []
             }
@@ -99,7 +136,7 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
     }, [rawSubjective])
 
     return (
-        <Dialog>
+        <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 {trigger}
             </DialogTrigger>
@@ -172,7 +209,7 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
                                         {Object.keys(groupedSubjective).length > 0 ? (
                                             <div className="space-y-4">
                                                 <h4 className="font-semibold text-sm text-foreground/80 border-b pb-2">Peer Evaluations</h4>
-                                                {Object.entries(groupedSubjective).map(([evaluatorId, scores], idx) => (
+                                                {Object.entries(groupedSubjective).map(([evaluatorId, evalScores], idx) => (
                                                     <div key={idx} className="bg-muted/30 p-3 rounded-lg space-y-2">
                                                         <button
                                                             onClick={() => {
@@ -190,7 +227,7 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
                                                             {evaluatorId !== 'Unknown' && <Copy className="h-3 w-3 opacity-50 group-hover/copy:opacity-100 transition-opacity" />}
                                                         </button>
                                                         <div className="space-y-1 pl-2">
-                                                            {scores.map((score: any, sIdx: number) => (
+                                                            {evalScores.map((score, sIdx) => (
                                                                 <div key={sIdx} className="flex justify-between items-center text-xs text-muted-foreground">
                                                                     <span>{score.period_criteria?.criteria?.name}</span>
                                                                     <span className="font-mono text-foreground">{score.score}</span>

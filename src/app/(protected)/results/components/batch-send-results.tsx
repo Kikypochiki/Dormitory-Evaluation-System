@@ -2,7 +2,7 @@
 
 import React from "react"
 import { Button } from "@/components/ui/button"
-import { Mail, Loader2, Send } from "lucide-react"
+import { Loader2, Send } from "lucide-react"
 import { getResultsEmail, getEvictedResultsEmail } from "@/lib/email-templates"
 import { getEvictionStatus } from "@/lib/ranking"
 import { Dormer, Results } from "@/types"
@@ -63,8 +63,8 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
             return
         }
 
-        // @ts-ignore
-        const schoolYear = periodData.school_year?.year || "Unknown Year"
+        const rawSchoolYear = (periodData as { school_year?: { year?: string } | { year?: string }[] | null }).school_year
+        const schoolYear = (Array.isArray(rawSchoolYear) ? rawSchoolYear[0]?.year : rawSchoolYear?.year) || "Unknown Year"
         const semester = periodData.semester || "Unknown Semester"
 
         for (const result of results) {
@@ -99,7 +99,15 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
                     continue;
                 }
 
-                const formattedResults = criteriaData.map((item: any) => ({
+                type CriteriaScoreRow = {
+                    total_score?: number | null
+                    period_criteria?: {
+                        weight?: number | null
+                        criteria?: { name?: string | null; description?: string | null } | null
+                    } | null
+                }
+
+                const formattedResults = (criteriaData as unknown as CriteriaScoreRow[]).map((item) => ({
                     name: item.period_criteria?.criteria?.name || "Unknown Criteria",
                     description: item.period_criteria?.criteria?.description || "",
                     weight: item.period_criteria?.weight || 0,

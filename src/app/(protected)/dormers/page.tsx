@@ -16,7 +16,6 @@ import { getDormerStatus } from "@/lib/dormer-status";
 export default function DormersPage() {
     const supabase = React.useMemo(() => createClient(), [])
     const [dormersAll, setDormersAll] = React.useState<Dormer[]>([])
-    const [dormers, setDormers] = React.useState<Dormer[]>([])
     const [loading, setLoading] = React.useState(true)
     const [selectedRoom, setSelectedRoom] = React.useState<string>("all")
     const [statusFilter, setStatusFilter] = React.useState<"active" | "archived" | "all">("active")
@@ -49,11 +48,32 @@ export default function DormersPage() {
     }, [supabase])
 
     React.useEffect(() => {
-        fetchDormers()
-        const onStatusUpdated = () => fetchDormers()
+        let active = true
+        const load = async () => {
+            try {
+                const { data, error } = await supabase.from("dormers").select("*")
+                if (!active) return
+                if (error) {
+                    console.error("Error fetching dormers:", error)
+                    setDormersAll([])
+                } else {
+                    setDormersAll((data ?? []) as Dormer[])
+                }
+            } catch (error) {
+                console.error("Unexpected error fetching dormers:", error)
+                if (active) setDormersAll([])
+            } finally {
+                if (active) setLoading(false)
+            }
+        }
+        void load()
+        const onStatusUpdated = () => { void fetchDormers() }
         window.addEventListener("dormers-status-updated", onStatusUpdated)
-        return () => window.removeEventListener("dormers-status-updated", onStatusUpdated)
-    }, [fetchDormers])
+        return () => {
+            active = false
+            window.removeEventListener("dormers-status-updated", onStatusUpdated)
+        }
+    }, [fetchDormers, supabase])
 
     const displayedDormers = React.useMemo(() => {
         return dormersAll.filter((d) => {
@@ -83,10 +103,6 @@ export default function DormersPage() {
             )
         })
     }, [displayedDormers, debouncedSearch])
-
-    React.useEffect(() => {
-        setDormers(finalDormers)
-    }, [finalDormers])
 
     const activeCount = React.useMemo(
         () => dormersAll.filter((d) => getDormerStatus(d) === "active").length,
@@ -202,14 +218,14 @@ export default function DormersPage() {
             </div>
             <div className="w-full">
                 <div className="flex items-center justify-between mb-2">
-                    <div className="text-sm text-muted-foreground">{dormers.length} dormers</div>
+                    <div className="text-sm text-muted-foreground">{finalDormers.length} dormers</div>
                     <div>
                         <Button onClick={fetchDormers} variant="ghost" className="text-sm">
                             Refresh
                         </Button>
                     </div>
                 </div>
-                <DataTable columns={columns} data={dormers} />
+                <DataTable columns={columns} data={finalDormers} />
             </div>
         </div>
     );

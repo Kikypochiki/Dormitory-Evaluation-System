@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
 import Image from "next/image"
 import { useParams, useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -10,9 +10,8 @@ import { toast } from "sonner"
 import { Dormer, ExtendedPeriodCriteria } from "@/types"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { MoreHorizontal, Check, Edit, NotebookText, X, Search } from "lucide-react"
+import { Check, Edit, NotebookText, X, Search } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
@@ -31,14 +30,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { Progress } from "@/components/ui/progress"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -46,9 +37,7 @@ import { EvaluationEdit } from "../components/evaluation-edit"
 import {
   Pagination,
   PaginationContent,
-  PaginationEllipsis,
   PaginationItem,
-  PaginationLink,
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination"
@@ -82,7 +71,6 @@ export default function EvaluatorPage() {
   const [isExiting, setIsExiting] = useState(false)
 
   const [currentPage, setCurrentPage] = useState(1)
-  const [rooms, setRooms] = useState<string[]>([])
   const [selectedRoom, setSelectedRoom] = useState<string>("all")
   const itemsPerPage = 6
   const router = useRouter()
@@ -143,16 +131,12 @@ export default function EvaluatorPage() {
 
   const totalPages = Math.ceil(filteredDormers.length / itemsPerPage)
 
-  useEffect(() => {
-    if (dormers.length > 0) {
-      const r = Array.from(new Set(dormers.map(d => d.room).filter(Boolean)))
-      setRooms(r.sort())
-    }
-  }, [dormers])
+  const rooms = useMemo(
+    () => Array.from(new Set(dormers.map((d) => d.room).filter(Boolean))).sort(),
+    [dormers]
+  )
 
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [searchQuery, selectedRoom])
+  const safeCurrentPage = Math.min(currentPage, Math.max(1, totalPages))
 
   useEffect(() => {
     const fetchSubjectiveCriteria = async () => {
@@ -231,33 +215,36 @@ export default function EvaluatorPage() {
     fetchDormers()
   }, [supabase])
 
-  const getInfo = useCallback(async () => {
-    if (!periodEvaluatorId) {
-      setLoading(false)
-      return
-    }
-    try {
-      setLoading(true)
-      const { data, error } = await supabase
-        .from("period_evaluators")
-        .select("evaluation_period_id, dormer_id")
-        .eq("id", periodEvaluatorId)
-        .single()
-      if (error) {
-        toast.error("Failed to fetch evaluator info.")
-        console.error("Error fetching evaluator info:", error)
+  useEffect(() => {
+    let active = true
+    const loadInfo = async () => {
+      if (!periodEvaluatorId) {
+        if (active) setLoading(false)
         return
       }
-      setEvaluationPeriodId(data.evaluation_period_id)
-      setEvaluatorDormerId(data.dormer_id ?? null)
-    } finally {
-      setLoading(false)
+      try {
+        const { data, error } = await supabase
+          .from("period_evaluators")
+          .select("evaluation_period_id, dormer_id")
+          .eq("id", periodEvaluatorId)
+          .single()
+        if (!active) return
+        if (error) {
+          toast.error("Failed to fetch evaluator info.")
+          console.error("Error fetching evaluator info:", error)
+          return
+        }
+        setEvaluationPeriodId(data.evaluation_period_id)
+        setEvaluatorDormerId(data.dormer_id ?? null)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    void loadInfo()
+    return () => {
+      active = false
     }
   }, [periodEvaluatorId, supabase])
-
-  useEffect(() => {
-    getInfo()
-  }, [getInfo])
 
   const handleSave = async () => {
     if (!selectedDormer || !periodEvaluatorId || !evaluationPeriodId) return
@@ -360,7 +347,7 @@ export default function EvaluatorPage() {
 
     setIsExiting(true)
     try {
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from("period_evaluators")
         .update({ evaluator_status: 'completed' })
         .eq("id", periodEvaluatorId)
@@ -467,7 +454,10 @@ export default function EvaluatorPage() {
               placeholder="Search name, room, email..."
               className="pl-9 bg-muted/50 border-muted-foreground/20 focus:bg-background transition-all"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setCurrentPage(1)
+              }}
             />
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground opacity-50" />
             {searchQuery && (
@@ -482,7 +472,13 @@ export default function EvaluatorPage() {
             )}
           </div>
           <div className="w-full sm:w-[150px]">
-            <Select value={selectedRoom} onValueChange={setSelectedRoom}>
+            <Select
+              value={selectedRoom}
+              onValueChange={(value) => {
+                setSelectedRoom(value)
+                setCurrentPage(1)
+              }}
+            >
               <SelectTrigger className="bg-muted/50 border-muted-foreground/20">
                 <SelectValue placeholder="All Rooms" />
               </SelectTrigger>
@@ -597,7 +593,7 @@ export default function EvaluatorPage() {
 
               <PaginationItem>
                 <span className="text-sm font-medium px-4">
-                  Page {currentPage} of {totalPages}
+                  Page {safeCurrentPage} of {totalPages}
                 </span>
               </PaginationItem>
 

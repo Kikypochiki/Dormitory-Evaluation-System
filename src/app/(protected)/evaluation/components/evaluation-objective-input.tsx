@@ -33,7 +33,6 @@ interface EvaluationObjectiveInputProps {
 
 export function EvaluationObjectiveInput({
     evaluationId,
-    onSuccess,
     trigger,
     open: controlledOpen,
     onOpenChange: controlledOnOpenChange,
@@ -69,22 +68,6 @@ export function EvaluationObjectiveInput({
         })
     }, [dormers, search, selectedRoom])
 
-    const fetchDormers = React.useCallback(async () => {
-        setIsLoadingDormers(true)
-        const { data, error } = await supabase.from("dormers").select("*")
-        if (error) {
-            console.error("Error fetching dormers:", error)
-            setDormers([])
-        } else {
-            setDormers((data as Dormer[]).filter(isDormerActive))
-        }
-        setIsLoadingDormers(false)
-    }, [supabase])
-
-    React.useEffect(() => {
-        fetchDormers()
-    }, [fetchDormers])
-
     const fetchEvaluatedDormers = React.useCallback(async () => {
         const { data, error } = await supabase
             .from("objective_scores")
@@ -94,39 +77,69 @@ export function EvaluationObjectiveInput({
         if (error) {
             console.error("Error fetching evaluated dormers:", error)
         } else {
-            const evaluatedIds = new Set(data.map((item: any) => item.target_dormer_id))
+            const evaluatedIds = new Set(
+                ((data ?? []) as { target_dormer_id: string }[]).map((item) => item.target_dormer_id)
+            )
             setEvaluatedDormers(evaluatedIds)
         }
     }, [supabase, evaluationId])
 
     React.useEffect(() => {
-        fetchEvaluatedDormers()
-    }, [fetchEvaluatedDormers])
+        let active = true
+        const loadAll = async () => {
+            const [dormersRes, evaluatedRes, criteriaRes] = await Promise.all([
+                supabase.from("dormers").select("*"),
+                supabase
+                    .from("objective_scores")
+                    .select("target_dormer_id")
+                    .eq("evaluation_period_id", evaluationId),
+                supabase
+                    .from("period_criteria")
+                    .select(`
+                        *,
+                        criteria!inner (
+                            id, name, description, type
+                        )
+                    `)
+                    .eq("evaluation_period_id", evaluationId)
+                    .eq("criteria.type", "objective"),
+            ])
 
-    const fetchObjectiveCriteria = React.useCallback(async () => {
-        setIsLoadingCriteria(true)
-        const { data, error } = await supabase
-            .from("period_criteria")
-            .select(`
-          *,
-          criteria!inner (
-            id, name, description, type
-          )
-        `)
-            .eq("evaluation_period_id", evaluationId)
-            .eq("criteria.type", "objective")
-        if (error) {
-            console.error("Error fetching objective criteria:", error)
-            setObjectiveCriteria([])
-        } else {
-            setObjectiveCriteria(data as ExtendedPeriodCriteria[])
+            if (!active) return
+
+            if (dormersRes.error) {
+                console.error("Error fetching dormers:", dormersRes.error)
+                setDormers([])
+            } else {
+                setDormers((dormersRes.data as Dormer[]).filter(isDormerActive))
+            }
+            setIsLoadingDormers(false)
+
+            if (evaluatedRes.error) {
+                console.error("Error fetching evaluated dormers:", evaluatedRes.error)
+            } else {
+                const evaluatedIds = new Set(
+                    ((evaluatedRes.data ?? []) as { target_dormer_id: string }[]).map(
+                        (item) => item.target_dormer_id
+                    )
+                )
+                setEvaluatedDormers(evaluatedIds)
+            }
+
+            if (criteriaRes.error) {
+                console.error("Error fetching objective criteria:", criteriaRes.error)
+                setObjectiveCriteria([])
+            } else {
+                setObjectiveCriteria(criteriaRes.data as ExtendedPeriodCriteria[])
+            }
+            setIsLoadingCriteria(false)
         }
-        setIsLoadingCriteria(false)
-    }, [supabase, evaluationId])
 
-    React.useEffect(() => {
-        fetchObjectiveCriteria()
-    }, [fetchObjectiveCriteria])
+        void loadAll()
+        return () => {
+            active = false
+        }
+    }, [supabase, evaluationId])
 
     const handleDormerClick = async (dormer: Dormer) => {
         setSelectedDormer(dormer)
@@ -145,7 +158,7 @@ export function EvaluationObjectiveInput({
 
             if (data) {
                 const newScores: Record<string, string> = {}
-                data.forEach((item: any) => {
+                ;(data as { period_criteria_id: string; score: number }[]).forEach((item) => {
                     newScores[item.period_criteria_id] = String(item.score)
                 })
                 setScores(newScores)

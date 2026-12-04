@@ -63,7 +63,15 @@ export function SendResults({ dormer, evaluationPeriodId, totalScore, rank, isEv
                 return
             }
 
-            const formattedResults = criteriaData.map((item: any) => ({
+            type CriteriaScoreRow = {
+                total_score?: number | null
+                period_criteria?: {
+                    weight?: number | null
+                    criteria?: { name?: string | null; description?: string | null } | null
+                } | null
+            }
+
+            const formattedResults = (criteriaData as unknown as CriteriaScoreRow[]).map((item) => ({
                 name: item.period_criteria?.criteria?.name || "Unknown Criteria",
                 description: item.period_criteria?.criteria?.description || "",
                 weight: item.period_criteria?.weight || 0,
@@ -86,8 +94,8 @@ export function SendResults({ dormer, evaluationPeriodId, totalScore, rank, isEv
                 throw new Error("Failed to fetch evaluation period details")
             }
 
-            // @ts-ignore
-            const schoolYear = periodData.school_year?.year || "Unknown Year"
+            const rawSchoolYear = (periodData as { school_year?: { year?: string } | { year?: string }[] | null }).school_year
+            const schoolYear = (Array.isArray(rawSchoolYear) ? rawSchoolYear[0]?.year : rawSchoolYear?.year) || "Unknown Year"
             const semester = periodData.semester || "Unknown Semester"
             const emailHtml = isEvicted
                 ? getEvictedResultsEmail(

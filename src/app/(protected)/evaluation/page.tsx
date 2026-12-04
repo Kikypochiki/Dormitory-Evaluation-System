@@ -163,17 +163,39 @@ export default function EvaluationPage() {
     }, [supabase])
 
     React.useEffect(() => {
-        fetchEvaluations();
+        let active = true
+        const loadInitial = async () => {
+            try {
+                const { data, error } = await supabase
+                    .from("evaluation_period")
+                    .select("*")
+                    .order('created_at', { ascending: false })
+                if (!active) return
+                if (error) {
+                    console.error("Error fetching evaluations:", error)
+                    setEvaluations([])
+                } else {
+                    setEvaluations(data as EvaluationPeriod[])
+                }
+            } catch (error) {
+                console.error("Unexpected error fetching evaluations:", error)
+                if (active) setEvaluations([])
+            } finally {
+                if (active) setIsLoading(false)
+            }
+        }
+        void loadInitial()
         const channel = supabase.channel('realtime-evaluations')
             .on('postgres_changes', {
                 event: '*',
                 schema: 'public',
                 table: 'evaluation_period',
             }, () => {
-                fetchEvaluations();
+                void fetchEvaluations();
             })
             .subscribe();
         return () => {
+            active = false
             supabase.removeChannel(channel);
         };
     }, [fetchEvaluations, supabase]);

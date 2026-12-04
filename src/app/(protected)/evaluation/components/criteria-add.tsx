@@ -53,7 +53,6 @@ export function CriteriaAdd({
     const [editingId, setEditingId] = React.useState<string | null>(null);
     const [editWeights, setEditWeights] = React.useState<Record<string, string>>({});
     const [editMaxScores, setEditMaxScores] = React.useState<Record<string, string>>({});
-    const [editLoading, setEditLoading] = React.useState(false);
     const [searchQuery, setSearchQuery] = React.useState("");
 
     const sumTyped = React.useMemo(() => {
@@ -148,19 +147,16 @@ export function CriteriaAdd({
         if (isNaN(weight) || weight <= 0) { toast.error("Please enter a valid weight (> 0)"); return; }
         if (weight > allowed + 0.001) { toast.error("Weight cannot exceed remaining percentage"); return; }
         if (maxScore !== null && (isNaN(maxScore) || maxScore < 1)) { toast.error("Please enter a valid max score (>= 1)"); return; }
-        setEditLoading(true);
         const updates: Partial<PeriodCriteria> = { weight };
         if (maxScore !== null) updates.max_score = maxScore;
         const { error, data } = await supabase.from("period_criteria").update(updates).eq("id", pc.id).select().single();
         if (error) {
             console.error("Error updating period criteria:", error);
             toast.error("Error saving criteria");
-            setEditLoading(false);
             return;
         }
         setPeriodCriteria(prev => prev.map(item => item.id === pc.id ? (data as PeriodCriteria) : item));
         setCurrentWeight(prev => prev - pc.weight + weight);
-        setEditLoading(false);
         setEditingId(null);
         toast.success("Criteria updated");
     }, [periodCriteria, editWeights, editMaxScores, currentWeight, sumTyped, supabase]);
@@ -696,7 +692,7 @@ export function CriteriaAdd({
                         <AlertDialogHeader>
                             <AlertDialogTitle>Delete criteria from system?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                This will permanently delete "{criteriaToDelete?.name}" from the system. This action cannot be undone.
+                                This will permanently delete &quot;{criteriaToDelete?.name}&quot; from the system. This action cannot be undone.
                                 {criteriaToDelete && periodCriteria.some(pc => pc.criterion_id === criteriaToDelete.id) && (
                                     <p className="mt-2 text-destructive font-medium">
                                         Warning: This criteria is currently assigned to this evaluation period!
