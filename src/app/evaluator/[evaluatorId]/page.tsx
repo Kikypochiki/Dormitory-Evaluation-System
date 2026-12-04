@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { storeResultsPerDormer } from "@/lib/store-results"
+import { isDormerActive } from "@/lib/dormer-status"
 import { toast } from "sonner"
 import { Dormer, ExtendedPeriodCriteria } from "@/types"
 import { Input } from "@/components/ui/input"
@@ -84,13 +86,6 @@ export default function EvaluatorPage() {
 
   const handleScoreChange = (criteriaId: string, value: string) => {
     if (!/^\d*\.?\d*$/.test(value)) return
-
-    const numericValue = Number(value)
-    if (!Number.isNaN(numericValue) && numericValue < 1 && value !== "") {
-      setScores((prev) => ({ ...prev, [criteriaId]: "1" }))
-      return
-    }
-
 
     const pc = extendedCriteria.find((ec) => ec.id === criteriaId)
     const max = pc?.max_score
@@ -197,7 +192,9 @@ export default function EvaluatorPage() {
 
         if (error) throw error
 
-        const ids = (data || []).map((r: any) => r.target_dormer_id)
+        const ids = Array.from(
+          new Set((data || []).map((r: { target_dormer_id: string }) => r.target_dormer_id))
+        )
         setEvaluatedDormers(ids)
       } catch (error) {
         console.error("Failed to fetch evaluated dormers:", error)
@@ -214,7 +211,7 @@ export default function EvaluatorPage() {
           .from("dormers")
           .select("*")
         if (data) {
-          setDormers(data)
+          setDormers((data as Dormer[]).filter(isDormerActive))
         }
         if (error) {
           toast.error("Failed to fetch dormers.")
@@ -279,8 +276,8 @@ export default function EvaluatorPage() {
         return
       }
 
-      if (numeric <= 0) {
-        toast.error(`Score for "${item.criteria.name}" must be greater than 0.`)
+      if (numeric < 0) {
+        toast.error(`Score for "${item.criteria.name}" cannot be negative.`)
         setIsLoading(false)
         return
       }
@@ -326,6 +323,12 @@ export default function EvaluatorPage() {
         }
       }
 
+      try {
+        await storeResultsPerDormer(evaluationPeriodId)
+      } catch (calcErr) {
+        console.error("Failed to auto-recalculate results:", calcErr)
+      }
+
       toast.success("Evaluation submitted successfully!")
       const dormerId = selectedDormer.id
       setEvaluatedDormers((prev) => Array.from(new Set([...prev, dormerId])))
@@ -360,6 +363,14 @@ export default function EvaluatorPage() {
         .eq("id", periodEvaluatorId)
 
       if (error) throw error
+
+      if (evaluationPeriodId) {
+        try {
+          await storeResultsPerDormer(evaluationPeriodId)
+        } catch (calcErr) {
+          console.error("Failed to recalculate results on exit:", calcErr)
+        }
+      }
 
       toast.success("Exit confirmed. You will be redirected.")
       router.push("/")
@@ -616,7 +627,7 @@ export default function EvaluatorPage() {
                         id={`criteria-${pc.id}`}
                         type="text"
                         inputMode="decimal"
-                        placeholder={`1 - ${pc.max_score}`}
+                        placeholder={`0 - ${pc.max_score}`}
                         value={scores[pc.id] !== undefined ? scores[pc.id] : ""}
                         onChange={(e) => handleScoreChange(pc.id, e.target.value)}
                         className="h-12 text-lg font-medium tabular-nums pl-4"

@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Plus, MoreHorizontal, Calendar, Users, FileText, Trash2, CheckCircle2, Clock, AlertCircle } from 'lucide-react'
+import { Plus, MoreHorizontal, Calendar, Users, FileText, Trash2, CheckCircle2, Clock, AlertCircle, UserMinus } from 'lucide-react'
 import { EvaluationAddForm } from '../evaluation/components/evaluation-add-form'
 import { EvaluationPeriod } from '@/types'
 import { createClient } from '@/lib/supabase/client'
@@ -22,10 +22,20 @@ import { EvaluationObjectiveInput } from './components/evaluation-objective-inpu
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
     Select,
@@ -35,12 +45,56 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import { toast } from "sonner"
+import { Input } from "@/components/ui/input"
+import { storeResultsPerDormer } from "@/lib/store-results"
+import { getSessionEvictedCount, saveSessionEvictedCount } from "@/lib/evicted-count"
 
 export default function EvaluationPage() {
     const supabase = React.useMemo(() => createClient(), [])
     const [evaluations, setEvaluations] = React.useState<EvaluationPeriod[]>([])
     const [isLoading, setIsLoading] = React.useState(true)
     const [updatingStatusId, setUpdatingStatusId] = React.useState<string | null>(null)
+    const [editingEvictedPeriod, setEditingEvictedPeriod] = React.useState<EvaluationPeriod | null>(null)
+    const [evictedCountInput, setEvictedCountInput] = React.useState<string>("0")
+    const [isSavingEvicted, setIsSavingEvicted] = React.useState(false)
+
+    const openEvictedDialog = (evaluation: EvaluationPeriod) => {
+        setEditingEvictedPeriod(evaluation)
+        setEvictedCountInput(String(getSessionEvictedCount(evaluation)))
+    }
+
+    const handleEvictedCountSave = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!editingEvictedPeriod) return
+
+        const parsed = parseInt(evictedCountInput, 10)
+        const safeCount = Number.isNaN(parsed) || parsed < 0 ? 0 : parsed
+        setIsSavingEvicted(true)
+        try {
+            const { savedToDb, missingColumn } = await saveSessionEvictedCount(
+                editingEvictedPeriod.id,
+                safeCount
+            )
+            setEvaluations((prev) =>
+                prev.map((ev) =>
+                    ev.id === editingEvictedPeriod.id
+                        ? { ...ev, evicted_count: safeCount }
+                        : ev
+                )
+            )
+            if (savedToDb) {
+                toast.success(`Evicted count updated to ${safeCount}`)
+            } else if (missingColumn) {
+                toast.success(`Evicted count updated to ${safeCount} (saved locally — add evicted_count column in Supabase to persist across devices)`)
+            } else {
+                toast.error("Failed to save evicted count to database")
+                return
+            }
+            setEditingEvictedPeriod(null)
+        } finally {
+            setIsSavingEvicted(false)
+        }
+    }
 
     const handleStatusChange = async (
         evaluationId: string,
@@ -64,7 +118,17 @@ export default function EvaluationPage() {
                     ev.id === evaluationId ? { ...ev, status: newStatus } : ev
                 )
             )
-            toast.success(`Session status updated to ${newStatus}`)
+            if (newStatus === "closed") {
+                try {
+                    await storeResultsPerDormer(evaluationId)
+                    toast.success("Session closed and final results calculated")
+                } catch (calcErr) {
+                    console.error("Error calculating results on close:", calcErr)
+                    toast.success("Session status updated to closed")
+                }
+            } else {
+                toast.success(`Session status updated to ${newStatus}`)
+            }
         } catch (error) {
             console.error("Unexpected error updating status:", error)
             toast.error("Failed to update session status")
@@ -250,6 +314,16 @@ export default function EvaluationPage() {
                                                 }
                                             />
 
+                                            {evaluation.semester === '1' && (
+                                                <DropdownMenuItem
+                                                    onSelect={() => openEvictedDialog(evaluation)}
+                                                    className="cursor-pointer"
+                                                >
+                                                    <UserMinus className="mr-2 h-4 w-4" />
+                                                    <span>Edit Evicted Count</span>
+                                                </DropdownMenuItem>
+                                            )}
+
                                             <DropdownMenuSeparator />
 
                                             <EvaluationDelete
@@ -297,14 +371,66 @@ export default function EvaluationPage() {
                                 </div>
                             </CardContent>
                             <CardFooter className="pt-2 pb-4 text-xs text-muted-foreground border-t bg-muted/20">
-                                <div className="flex items-center w-full justify-between">
+                                <div className="flex items-center w-full justify-between gap-2">
                                     <span>ID: {evaluation.id.substring(0, 8)}...</span>
+                                    {evaluation.semester === '1' && (
+                                        <span>Evicted Cutoff: {getSessionEvictedCount(evaluation)}</span>
+                                    )}
                                 </div>
                             </CardFooter>
                         </Card>
                     ))}
                 </div>
             )}
+
+            <Dialog
+                open={Boolean(editingEvictedPeriod)}
+                onOpenChange={(open) => {
+                    if (!open) setEditingEvictedPeriod(null)
+                }}
+            >
+                <DialogContent className="sm:max-w-[400px]">
+                    <form onSubmit={handleEvictedCountSave}>
+                        <DialogHeader>
+                            <DialogTitle>Edit Evicted Count</DialogTitle>
+                            <DialogDescription>
+                                Set the number of lowest-ranked dormers to mark for eviction in{" "}
+                                <span className="font-medium text-foreground">
+                                    {editingEvictedPeriod?.title}
+                                </span>
+                                .
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="py-4 space-y-2">
+                            <Label htmlFor="evicted-count-input">Dormers to Evict</Label>
+                            <Input
+                                id="evicted-count-input"
+                                type="number"
+                                min={0}
+                                value={evictedCountInput}
+                                onChange={(e) => setEvictedCountInput(e.target.value)}
+                                placeholder="0"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Enter 0 if no dormers should be marked for eviction.
+                            </p>
+                        </div>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setEditingEvictedPeriod(null)}
+                                disabled={isSavingEvicted}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={isSavingEvicted}>
+                                {isSavingEvicted ? "Saving..." : "Save"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

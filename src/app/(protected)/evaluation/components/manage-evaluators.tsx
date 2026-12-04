@@ -29,6 +29,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getEvaluatorInvitationEmail } from "@/lib/email-templates"
+import { isDormerActive } from "@/lib/dormer-status"
 
 export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluationId?: string | number, trigger?: React.ReactNode, onSuccess?: () => void }) {
     const supabase = React.useMemo(() => createClient(), [])
@@ -43,39 +44,28 @@ export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluat
     const [selectedRoomAdd, setSelectedRoomAdd] = React.useState<string>("all")
     const [toAddIds, setToAddIds] = React.useState<string[]>([])
     const [isAdding, setIsAdding] = React.useState(false)
-    const [evaluatorsStatus, setEvaluatorsStatus] = React.useState<string[]>([])
     const [isLoadingEvaluators, setIsLoadingEvaluators] = React.useState(true)
     const [isLoadingDormers, setIsLoadingDormers] = React.useState(true)
     const [isSendingInvites, setIsSendingInvites] = React.useState(false)
+    const [confirmInviteOpen, setConfirmInviteOpen] = React.useState(false)
 
-    React.useEffect(() => {
-        const fetchEvaluatorsStatus = async () => {
-            if (evaluatorsIDs.length === 0) {
-                setEvaluatorsStatus([])
-                return
-            }
-            const statuses: string[] = []
-            for (const evaluator of evaluatorsIDs) {
-                const { data, error } = await createClient()
-                    .from("period_evaluators")
-                    .select("evaluator_status")
-                    .eq("id", evaluator.id)
-                if (error) {
-                    console.error("Error fetching evaluator status:", error)
-                    statuses.push("Unknown")
-                }
-                else {
-                    statuses.push(data && data.length > 0 ? data[0].evaluator_status : "Unknown")
-                }
-            }
-            setEvaluatorsStatus(statuses)
+    // Determine invite targets: selected pending evaluators if any are checked, otherwise all pending evaluators
+    const inviteTargets = React.useMemo(() => {
+        const pendingEvaluators = evaluatorsIDs.filter(
+            (e) => e.evaluator_status !== "completed"
+        )
+        if (selectedEvaluators.length > 0) {
+            return pendingEvaluators.filter((e) =>
+                selectedEvaluators.includes(e.dormer_id)
+            )
         }
-        fetchEvaluatorsStatus()
-    }, [evaluatorsIDs])
+        return pendingEvaluators
+    }, [evaluatorsIDs, selectedEvaluators])
 
     const handleSendInvites = async () => {
-        if (evaluatorsIDs.length === 0) {
-            toast.error("No evaluators to send invites to.");
+        if (inviteTargets.length === 0) {
+            toast.error("No pending evaluators to send invites to.");
+            setConfirmInviteOpen(false);
             return;
         }
 
@@ -83,7 +73,7 @@ export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluat
         let successCount = 0
         let failCount = 0
 
-        for (const evaluator of evaluatorsIDs) {
+        for (const evaluator of inviteTargets) {
             const email = dormers.find((d) => d.id === evaluator.dormer_id)?.email;
             const routerLink = `${window.location.origin}/evaluator/${evaluator.id}`;
             if (!email) continue;
@@ -114,6 +104,7 @@ export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluat
         }
 
         setIsSendingInvites(false)
+        setConfirmInviteOpen(false)
         if (successCount > 0) {
             toast.success(`Sent ${successCount} invitation${successCount > 1 ? 's' : ''}`)
         }
@@ -181,7 +172,7 @@ export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluat
                 console.error('Error fetching all dormers', error)
                 setAllDormers([])
             } else {
-                setAllDormers(data as Dormer[])
+                setAllDormers((data as Dormer[]).filter(isDormerActive))
             }
             setIsLoadingDormers(false)
         }
@@ -298,11 +289,15 @@ export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluat
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        onClick={handleSendInvites}
-                                        disabled={dormers.length === 0 || isSendingInvites}
+                                        onClick={() => setConfirmInviteOpen(true)}
+                                        disabled={inviteTargets.length === 0 || isSendingInvites}
                                     >
                                         <Mail className="w-4 h-4 mr-2" />
-                                        {isSendingInvites ? 'Sending...' : 'Send Invites'}
+                                        {isSendingInvites
+                                            ? 'Sending...'
+                                            : selectedEvaluators.length > 0
+                                                ? `Invite Selected (${inviteTargets.length})`
+                                                : `Send Invites (${inviteTargets.length})`}
                                     </Button>
                                     {selectedEvaluators.length > 0 && (
                                         <Button
@@ -360,8 +355,8 @@ export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluat
                                         ) : (
                                             <div className="divide-y">
                                                 {dormers.map((dormer) => {
-                                                    const idx = evaluatorsIDs.findIndex(e => e.dormer_id === dormer.id)
-                                                    const status = idx !== -1 ? evaluatorsStatus[idx] : "Unknown"
+                                                    const evaluatorRecord = evaluatorsIDs.find(e => e.dormer_id === dormer.id)
+                                                    const status = evaluatorRecord?.evaluator_status ?? "Unknown"
                                                     const isSelected = selectedEvaluators.includes(dormer.id)
 
                                                     return (
@@ -546,6 +541,30 @@ export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluat
                         </div>
                     </TabsContent>
                 </Tabs>
+
+                <AlertDialog open={confirmInviteOpen} onOpenChange={setConfirmInviteOpen}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Send Evaluator Invitations?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This will send evaluation invitation emails to <b>{inviteTargets.length}</b> pending evaluator{inviteTargets.length !== 1 ? 's' : ''}
+                                {selectedEvaluators.length > 0 ? ' from your current selection' : ''} (completed evaluators are automatically skipped).
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel disabled={isSendingInvites}>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                                disabled={isSendingInvites}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    handleSendInvites();
+                                }}
+                            >
+                                {isSendingInvites ? "Sending..." : "Send Invites"}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
 
                 <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
                     <AlertDialogContent>

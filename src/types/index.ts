@@ -1,3 +1,5 @@
+export type DormerStatus = 'active' | 'evicted' | 'inactive';
+
 export type Dormer = {
     id: string;
     first_name: string;
@@ -5,6 +7,7 @@ export type Dormer = {
     email: string;
     room: string;
     course_year: string;
+    status?: DormerStatus;
 }
 export type EvaluationPeriod = {
     id: string;
@@ -13,10 +16,12 @@ export type EvaluationPeriod = {
     school_year_id: string;
     semester: '1' | '2';
     status: 'pending' | 'active' | 'closed';
+    evicted_count?: number;
 }
 export type SchoolYear = {
     id: string;
     year: string;
+    evicted_count?: number;
 }
 export type PeriodEvaluators = {
     id: string;

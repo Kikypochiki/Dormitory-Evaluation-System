@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog"
 import { ExtendedPeriodCriteria, SubjectiveScores, Dormer } from "@/types"
 import { createClient } from "@/lib/supabase/client"
+import { storeResultsPerDormer } from "@/lib/store-results"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -117,10 +118,27 @@ export function EvaluationEdit({
     }, [evaluatorId, targetDormerId, evaluationPeriodId])
 
     const handleSave = async () => {
+        for (const pc of periodCriteria) {
+            const raw = scoresMap[String(pc.id)]
+            if (raw === "" || raw === undefined || raw === null) {
+                toast.error(`Please input a score for "${pc.criteria.name}".`)
+                return
+            }
+            const numeric = Number(raw)
+            if (Number.isNaN(numeric) || numeric < 0) {
+                toast.error(`Please input a valid non-negative score for "${pc.criteria.name}".`)
+                return
+            }
+            if (typeof pc.max_score === "number" && numeric > pc.max_score) {
+                toast.error(`Score for "${pc.criteria.name}" exceeds max of ${pc.max_score}.`)
+                return
+            }
+        }
+
         setIsLoading(true)
         try {
             for (const pc of periodCriteria) {
-                const value = scoresMap[String(pc.id)] ?? 0
+                const value = Number(scoresMap[String(pc.id)])
                 const { error } = await supabase
                     .from("subjective_scores")
                     .update({ score: value })
@@ -133,6 +151,15 @@ export function EvaluationEdit({
                     throw error
                 }
             }
+
+            if (evaluationPeriodId) {
+                try {
+                    await storeResultsPerDormer(evaluationPeriodId)
+                } catch (calcErr) {
+                    console.error("Failed to auto-recalculate results:", calcErr)
+                }
+            }
+
             toast.success("Scores saved successfully.")
             if (onSuccessAction) {
                 onSuccessAction()

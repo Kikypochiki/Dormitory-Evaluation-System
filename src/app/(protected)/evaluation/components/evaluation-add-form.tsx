@@ -20,6 +20,8 @@ import { createClient } from "@/lib/supabase/client"
 import { useForm } from "react-hook-form"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
+import { saveSessionEvictedCount } from "@/lib/evicted-count"
+import { isDormerActive } from "@/lib/dormer-status"
 import { SchoolYear, Dormer } from "@/types"
 import React from "react"
 import { CalendarPlus, Users, Search, CheckCircle2, ArrowRight, ArrowLeft, Save, X, Plus } from "lucide-react"
@@ -45,6 +47,7 @@ export function EvaluationAddForm({ trigger, onSuccess }: { trigger: React.React
         school_year_id: string
         new_school_year: string
         semester: '1' | '2'
+        evicted_count: string
     }>({
         defaultValues: {
             title: "",
@@ -52,6 +55,7 @@ export function EvaluationAddForm({ trigger, onSuccess }: { trigger: React.React
             school_year_id: "",
             new_school_year: "",
             semester: '1',
+            evicted_count: "0",
         }
     })
 
@@ -80,7 +84,7 @@ export function EvaluationAddForm({ trigger, onSuccess }: { trigger: React.React
             console.error("Error fetching dormers:", error)
             setDormers([])
         } else {
-            setDormers(data as Dormer[])
+            setDormers((data as Dormer[]).filter(isDormerActive))
         }
         setIsLoadingDormers(false)
     }, [supabase])
@@ -130,7 +134,7 @@ export function EvaluationAddForm({ trigger, onSuccess }: { trigger: React.React
         })
     }, [filteredDormers])
 
-    const handleSubmit = async (data: { title: string; description: string; school_year_id: string; new_school_year: string; semester: '1' | '2' }) => {
+    const handleSubmit = async (data: { title: string; description: string; school_year_id: string; new_school_year: string; semester: '1' | '2'; evicted_count: string }) => {
         setIsLoading(true)
         let schoolYearId = data.school_year_id
         if (addNewYear) {
@@ -210,6 +214,12 @@ export function EvaluationAddForm({ trigger, onSuccess }: { trigger: React.React
             toast.error("Failed to create evaluation session")
             setIsLoading(false)
             return
+        }
+
+        if (data.semester === "1") {
+            const parsedEvicted = parseInt(data.evicted_count || "0", 10)
+            const safeEvicted = Number.isNaN(parsedEvicted) || parsedEvicted < 0 ? 0 : parsedEvicted
+            await saveSessionEvictedCount(inserted.id, safeEvicted)
         }
 
         setCreatedEvaluationId(inserted.id)
@@ -396,6 +406,23 @@ export function EvaluationAddForm({ trigger, onSuccess }: { trigger: React.React
                                             : form.formState.errors.school_year_id?.message}
                                     </FieldError>
                                 </Field>
+
+                                {form.watch("semester") === "1" && (
+                                    <Field>
+                                        <FieldLabel>
+                                            <FieldTitle>Dormers to Evict (1st Semester)</FieldTitle>
+                                            <FieldDescription>Number of lowest-ranked dormers to mark for eviction after 1st semester (0 for none). End-of-year eviction is configured on the Full School Year results view.</FieldDescription>
+                                        </FieldLabel>
+                                        <FieldContent>
+                                            <Input
+                                                type="number"
+                                                min={0}
+                                                placeholder="0"
+                                                {...form.register("evicted_count")}
+                                            />
+                                        </FieldContent>
+                                    </Field>
+                                )}
                             </div>
                         </ScrollArea>
                         <div className="p-6 pt-4 border-t bg-muted/30">

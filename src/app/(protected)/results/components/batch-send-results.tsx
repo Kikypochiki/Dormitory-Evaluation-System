@@ -4,6 +4,7 @@ import React from "react"
 import { Button } from "@/components/ui/button"
 import { Mail, Loader2, Send } from "lucide-react"
 import { getResultsEmail, getEvictedResultsEmail } from "@/lib/email-templates"
+import { getEvictionStatus } from "@/lib/ranking"
 import { Dormer, Results } from "@/types"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
@@ -21,13 +22,13 @@ import {
 interface BatchSendResultsProps {
     evaluationPeriodId: string
     results: Results[]
+    allResults: Results[]
     dormers: Dormer[]
     getRank: (resultId: string) => number
-    numberOfEvicted: string
-    totalResultsCount: number
+    evictedCount: number
 }
 
-export function BatchSendResults({ evaluationPeriodId, results, dormers, getRank, numberOfEvicted, totalResultsCount }: BatchSendResultsProps) {
+export function BatchSendResults({ evaluationPeriodId, results, allResults, dormers, getRank, evictedCount }: BatchSendResultsProps) {
     const [sending, setSending] = React.useState(false)
     const [confirmOpen, setConfirmOpen] = React.useState(false)
     const supabase = createClient()
@@ -105,10 +106,9 @@ export function BatchSendResults({ evaluationPeriodId, results, dormers, getRank
                     score: typeof item.total_score === 'number' ? item.total_score : 0
                 }))
 
-                let emailHtml = ''
-
-                if (getRank(result.id) > totalResultsCount - parseInt(numberOfEvicted)) {
-                    emailHtml = getEvictedResultsEmail(
+                const { isEvicted } = getEvictionStatus(result.id, allResults, evictedCount)
+                const emailHtml = isEvicted
+                    ? getEvictedResultsEmail(
                         `${dormer.first_name} ${dormer.last_name}`,
                         formattedResults,
                         result.total_weighted_score,
@@ -116,8 +116,7 @@ export function BatchSendResults({ evaluationPeriodId, results, dormers, getRank
                         schoolYear,
                         semester
                     )
-                } else {
-                    emailHtml = getResultsEmail(
+                    : getResultsEmail(
                         `${dormer.first_name} ${dormer.last_name}`,
                         formattedResults,
                         result.total_weighted_score,
@@ -125,7 +124,6 @@ export function BatchSendResults({ evaluationPeriodId, results, dormers, getRank
                         schoolYear,
                         semester
                     )
-                }
 
                 const response = await fetch("/api/send-email", {
                     method: "POST",

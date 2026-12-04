@@ -24,11 +24,11 @@ interface SendResultsProps {
     evaluationPeriodId: string
     totalScore: number
     rank: number
-    numberOfEvicted: string
-    totalResultsCount: number
+    isEvicted: boolean
+    isTiedAtCutoff?: boolean
 }
 
-export function SendResults({ dormer, evaluationPeriodId, totalScore, rank, numberOfEvicted, totalResultsCount }: SendResultsProps) {
+export function SendResults({ dormer, evaluationPeriodId, totalScore, rank, isEvicted, isTiedAtCutoff }: SendResultsProps) {
     const [sending, setSending] = React.useState(false)
     const [confirmOpen, setConfirmOpen] = React.useState(false)
     const supabase = createClient()
@@ -89,9 +89,8 @@ export function SendResults({ dormer, evaluationPeriodId, totalScore, rank, numb
             // @ts-ignore
             const schoolYear = periodData.school_year?.year || "Unknown Year"
             const semester = periodData.semester || "Unknown Semester"
-            let emailHtml = ''
-            if (rank > totalResultsCount - parseInt(numberOfEvicted)) {
-                emailHtml = getEvictedResultsEmail(
+            const emailHtml = isEvicted
+                ? getEvictedResultsEmail(
                     `${dormer.first_name} ${dormer.last_name}`,
                     formattedResults,
                     totalScore,
@@ -99,8 +98,7 @@ export function SendResults({ dormer, evaluationPeriodId, totalScore, rank, numb
                     schoolYear,
                     semester
                 )
-            } else {
-                emailHtml = getResultsEmail(
+                : getResultsEmail(
                     `${dormer.first_name} ${dormer.last_name}`,
                     formattedResults,
                     totalScore,
@@ -108,7 +106,6 @@ export function SendResults({ dormer, evaluationPeriodId, totalScore, rank, numb
                     schoolYear,
                     semester
                 )
-            }
 
             const response = await fetch("/api/send-email", {
                 method: "POST",
@@ -161,6 +158,11 @@ export function SendResults({ dormer, evaluationPeriodId, totalScore, rank, numb
                         <AlertDialogTitle>Send Evaluation Results?</AlertDialogTitle>
                         <AlertDialogDescription>
                             This will send an email to <b>{dormer.first_name} {dormer.last_name}</b> ({dormer.email}) containing their evaluation results and rank (#{rank}).
+                            {isTiedAtCutoff && (
+                                <span className="block mt-2 text-amber-600 font-medium">
+                                    Note: This dormer is tied at the eviction cutoff score. They are currently treated as retained until the tie is resolved.
+                                </span>
+                            )}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

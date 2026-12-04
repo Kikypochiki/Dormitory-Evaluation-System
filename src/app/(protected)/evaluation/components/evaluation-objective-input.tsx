@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Dormer, ExtendedPeriodCriteria } from '@/types'
 import { createClient } from "@/lib/supabase/client"
+import { storeResultsPerDormer } from "@/lib/store-results"
+import { isDormerActive } from "@/lib/dormer-status"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { toast } from "sonner"
 import { Search, CheckCircle2, AlertCircle, FileEdit, Save, X } from 'lucide-react'
@@ -64,7 +66,7 @@ export function EvaluationObjectiveInput({ evaluationId, onSuccess, trigger }: E
             console.error("Error fetching dormers:", error)
             setDormers([])
         } else {
-            setDormers(data as Dormer[])
+            setDormers((data as Dormer[]).filter(isDormerActive))
         }
         setIsLoadingDormers(false)
     }, [supabase])
@@ -170,12 +172,29 @@ export function EvaluationObjectiveInput({ evaluationId, onSuccess, trigger }: E
     const handleSave = async () => {
         if (!selectedDormer) return
 
+        for (const criteria of objectiveCriteria) {
+            const raw = scores[criteria.id]
+            if (raw === undefined || raw === null || raw.trim() === "") {
+                toast.error(`Please input a score for "${criteria.criteria.name}".`)
+                return
+            }
+            const numeric = Number(raw)
+            if (Number.isNaN(numeric) || numeric < 0) {
+                toast.error(`Please input a valid non-negative score for "${criteria.criteria.name}".`)
+                return
+            }
+            if (typeof criteria.max_score === "number" && numeric > criteria.max_score) {
+                toast.error(`Score for "${criteria.criteria.name}" exceeds max of ${criteria.max_score}.`)
+                return
+            }
+        }
+
         setIsLoading(true)
         try {
             const inserts = objectiveCriteria.map(criteria => ({
                 period_criteria_id: criteria.id,
                 target_dormer_id: selectedDormer.id,
-                score: Number(scores[criteria.id] || 0),
+                score: Number(scores[criteria.id]),
                 evaluation_period_id: evaluationId
             }))
 
@@ -201,12 +220,17 @@ export function EvaluationObjectiveInput({ evaluationId, onSuccess, trigger }: E
                 }
             }
 
+            try {
+                await storeResultsPerDormer(evaluationId)
+            } catch (calcErr) {
+                console.error("Failed to auto-recalculate results:", calcErr)
+            }
+
             toast.success(`Scores saved for ${selectedDormer.first_name} ${selectedDormer.last_name}`)
             setIsInputOpen(false)
             setSelectedDormer(null)
             setScores({})
             await fetchEvaluatedDormers()
-            // if (onSuccess) onSuccess() // Commented out to keep dialog open
         } catch (error) {
             console.error("Error saving scores:", error)
             toast.error("Failed to save scores")

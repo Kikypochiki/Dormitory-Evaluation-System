@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client"
 import { columns } from "./columns";
 import { DormerAddForm } from "./components/dormer-add-form";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getDormerStatus } from "@/lib/dormer-status";
 
 export default function DormersPage() {
     const supabase = React.useMemo(() => createClient(), [])
@@ -16,6 +17,7 @@ export default function DormersPage() {
     const [dormers, setDormers] = React.useState<Dormer[]>([])
     const [loading, setLoading] = React.useState(true)
     const [selectedRoom, setSelectedRoom] = React.useState<string>("all")
+    const [statusFilter, setStatusFilter] = React.useState<"active" | "archived" | "all">("active")
     const [searchTerm, setSearchTerm] = React.useState("")
     const [debouncedSearch, setDebouncedSearch] = React.useState("")
 
@@ -46,12 +48,20 @@ export default function DormersPage() {
 
     React.useEffect(() => {
         fetchDormers()
+        const onStatusUpdated = () => fetchDormers()
+        window.addEventListener("dormers-status-updated", onStatusUpdated)
+        return () => window.removeEventListener("dormers-status-updated", onStatusUpdated)
     }, [fetchDormers])
 
     const displayedDormers = React.useMemo(() => {
-        if (!selectedRoom || selectedRoom === "all") return dormersAll
-        return dormersAll.filter((d) => d.room === selectedRoom)
-    }, [dormersAll, selectedRoom])
+        return dormersAll.filter((d) => {
+            const status = getDormerStatus(d)
+            if (statusFilter === "active" && status !== "active") return false
+            if (statusFilter === "archived" && status === "active") return false
+            if (selectedRoom && selectedRoom !== "all" && d.room !== selectedRoom) return false
+            return true
+        })
+    }, [dormersAll, selectedRoom, statusFilter])
 
     React.useEffect(() => {
         const t = setTimeout(() => setDebouncedSearch(searchTerm.trim().toLowerCase()), 300)
@@ -125,7 +135,20 @@ export default function DormersPage() {
             </div>
             <div className="flex flex-row justify-between gap-2">
                 <Input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search dormers..." className="max-w-sm" />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                        value={statusFilter}
+                        onValueChange={(v) => setStatusFilter(v as "active" | "archived" | "all")}
+                    >
+                        <SelectTrigger className="w-[140px]">
+                            <SelectValue placeholder="Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="archived">Evicted / Former</SelectItem>
+                            <SelectItem value="all">All Dormers</SelectItem>
+                        </SelectContent>
+                    </Select>
                     <Select value={selectedRoom} onValueChange={setSelectedRoom}>
                         <SelectTrigger className="w-[120px]">
                             <SelectValue placeholder="Room" />

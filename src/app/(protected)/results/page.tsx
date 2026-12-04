@@ -3,10 +3,25 @@ import React from "react"
 import { EvaluationPeriod, Results, Dormer } from "@/types"
 import { createClient } from "@/lib/supabase/client"
 import { storeResultsPerDormer } from '@/lib/store-results'
+import { computeRankMap, getEvictionStatus } from '@/lib/ranking'
+import { getSessionEvictedCount } from '@/lib/evicted-count'
+import { updateDormerStatus } from '@/lib/dormer-status'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Trophy, Medal, Award, TrendingUp, Filter, Eye } from "lucide-react"
+import { Trophy, Medal, Award, TrendingUp, Filter, Eye, RefreshCw, AlertTriangle, UserMinus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { AnnualResultsView } from "./components/annual-results-view"
 import { ViewRawScore } from "./components/view-raw-score"
 import { SendResults } from "./components/send-results"
 import { BatchSendResults } from "./components/batch-send-results"
@@ -19,14 +34,58 @@ import { Input } from "@/components/ui/input"
 export default function ResultsPage() {
     const supabase = createClient()
     const [isLoading, setIsLoading] = React.useState(false)
+    const [isRecalculating, setIsRecalculating] = React.useState(false)
     const [evaluationPeriods, setEvaluationPeriods] = React.useState<EvaluationPeriod[]>([])
     const [selectedPeriodId, setSelectedPeriodId] = React.useState<string>("")
-    const [selectedEvictedCount, setSelectedEvictedCount] = React.useState<string>("")
     const [results, setResults] = React.useState<Results[]>([])
     const [dormers, setDormers] = React.useState<Dormer[]>([])
     const [selectedRoom, setSelectedRoom] = React.useState<string>("all")
     const [sortOrder, setSortOrder] = React.useState<'asc' | 'desc'>('desc')
     const [searchQuery, setSearchQuery] = React.useState("")
+    const [confirmArchiveOpen, setConfirmArchiveOpen] = React.useState(false)
+    const [isArchiving, setIsArchiving] = React.useState(false)
+
+    const selectedPeriod = React.useMemo(
+        () => evaluationPeriods.find((p) => p.id === selectedPeriodId) ?? null,
+        [evaluationPeriods, selectedPeriodId]
+    )
+    // Only 1st semester has a standalone eviction count; 2nd semester evictions happen via the Full School Year combined view
+    const evictedCount = React.useMemo(
+        () => (selectedPeriod?.semester === "1" ? getSessionEvictedCount(selectedPeriod) : 0),
+        [selectedPeriod]
+    )
+
+    const evictedDormerIds = React.useMemo(() => {
+        if (evictedCount <= 0) return []
+        return results
+            .filter((r) => getEvictionStatus(r.id, results, evictedCount).isEvicted)
+            .map((r) => r.target_dormer_id)
+    }, [results, evictedCount])
+
+    const handleArchiveEvicted = async () => {
+        if (evictedDormerIds.length === 0) return
+        setIsArchiving(true)
+        try {
+            const { savedToDb, missingColumn } = await updateDormerStatus(
+                evictedDormerIds,
+                "evicted"
+            )
+            if (savedToDb) {
+                toast.success(`Marked ${evictedDormerIds.length} dormer(s) as evicted`)
+            } else if (missingColumn) {
+                toast.success(
+                    `Marked ${evictedDormerIds.length} dormer(s) as evicted (saved locally — add status column to dormers in Supabase to persist across devices)`
+                )
+            } else {
+                toast.error("Failed to archive evicted dormers")
+                return
+            }
+            setConfirmArchiveOpen(false)
+            await fetchDormers()
+        } finally {
+            setIsArchiving(false)
+        }
+    }
 
     const fetchEvaluationPeriods = async () => {
         const { data, error } = await supabase
@@ -53,46 +112,46 @@ export default function ResultsPage() {
     }
 
     React.useEffect(() => {
-        const calculateAndFetchResults = async () => {
+        const fetchExistingResults = async () => {
             if (!selectedPeriodId) {
                 setResults([])
                 return
             }
             setIsLoading(true)
             try {
-                const { error: deleteResultsError } = await supabase
-                    .from('results')
-                    .delete()
-                    .eq('evaluation_period_id', selectedPeriodId)
-
-                if (deleteResultsError) throw deleteResultsError
-
-                const { error: deleteCriteriaError } = await supabase
-                    .from('results_per_criteria')
-                    .delete()
-                    .eq('evaluation_period_id', selectedPeriodId)
-
-                if (deleteCriteriaError) throw deleteCriteriaError
-
-                const { results: newResults } = await storeResultsPerDormer(selectedPeriodId)
-                setResults(newResults)
-                toast.success("Results calculated successfully")
-            } catch (error) {
-                console.error("Error updating results:", error)
-                toast.error("Failed to calculate results")
-
-                const { data } = await supabase
+                const { data, error } = await supabase
                     .from('results')
                     .select('*')
                     .eq('evaluation_period_id', selectedPeriodId)
-                if (data) setResults(data as Results[])
+
+                if (error) throw error
+                setResults((data ?? []) as Results[])
+            } catch (error) {
+                console.error("Error fetching results:", error)
+                toast.error("Failed to fetch results")
+                setResults([])
             } finally {
                 setIsLoading(false)
             }
         }
 
-        calculateAndFetchResults()
+        fetchExistingResults()
     }, [selectedPeriodId, supabase])
+
+    const handleRecalculate = async () => {
+        if (!selectedPeriodId) return
+        setIsRecalculating(true)
+        try {
+            const { results: updatedResults } = await storeResultsPerDormer(selectedPeriodId)
+            setResults(updatedResults)
+            toast.success("Results recalculated successfully")
+        } catch (error) {
+            console.error("Error recalculating results:", error)
+            toast.error("Failed to recalculate results")
+        } finally {
+            setIsRecalculating(false)
+        }
+    }
 
     React.useEffect(() => {
         fetchEvaluationPeriods()
@@ -106,18 +165,6 @@ export default function ResultsPage() {
         })
         return Array.from(rooms).sort()
     }, [dormers])
-
-    const sortedResults = React.useMemo(() => {
-        const sorted = [...results]
-        sorted.sort((a, b) => {
-            if (sortOrder === 'asc') {
-                return a.total_weighted_score - b.total_weighted_score
-            } else {
-                return b.total_weighted_score - a.total_weighted_score
-            }
-        })
-        return sorted
-    }, [results, sortOrder])
 
     const filteredAndSortedResults = React.useMemo(() => {
         let processed = [...results]
@@ -158,16 +205,11 @@ export default function ResultsPage() {
         return dormer || null
     }
 
-    // Always sort by highest score first for ranking
-    const rankedResults = React.useMemo(() => {
-        const sorted = [...results]
-        sorted.sort((a, b) => b.total_weighted_score - a.total_weighted_score)
-        return sorted
-    }, [results])
+    // Standard competition ranking (1, 1, 3...) for tied scores
+    const rankMap = React.useMemo(() => computeRankMap(results), [results])
 
     const getActualRank = (resultId: string) => {
-        const index = rankedResults.findIndex(r => r.id === resultId)
-        return index !== -1 ? index + 1 : 0
+        return rankMap.get(resultId) ?? 0
     }
 
     const getRankIcon = (rank: number) => {
@@ -185,28 +227,57 @@ export default function ResultsPage() {
     }
 
     return (
-        <div className="p-6 sm:p-8 lg:p-10 w-full space-y-8">
+        <div className="p-6 sm:p-8 lg:p-10 w-full space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-2xl md:text-3xl font-bold text-primary flex items-center gap-2">
                         <TrendingUp className="w-8 h-8" />
                         Evaluation Results
                     </h1>
-                    <p className="text-sm text-muted-foreground mt-1">View rankings and performance analysis</p>
+                    <p className="text-sm text-muted-foreground mt-1">View per-semester and combined full school year rankings</p>
                 </div>
-                {selectedPeriodId && filteredAndSortedResults.length > 0 && (
-                    <div className="flex gap-2">
-                        <BatchSendResults
-                            evaluationPeriodId={selectedPeriodId}
-                            results={filteredAndSortedResults}
-                            dormers={dormers}
-                            getRank={getActualRank}
-                            numberOfEvicted={selectedEvictedCount}
-                            totalResultsCount={results.length}
-                        />
-                    </div>
-                )}
             </div>
+
+            <Tabs defaultValue="semester" className="space-y-6">
+                <TabsList>
+                    <TabsTrigger value="semester">Per Semester</TabsTrigger>
+                    <TabsTrigger value="annual">Full School Year (Combined)</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="semester" className="space-y-6">
+                    {selectedPeriodId && (
+                        <div className="flex flex-wrap justify-end gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleRecalculate}
+                                disabled={isRecalculating || isLoading}
+                            >
+                                <RefreshCw className={`w-4 h-4 mr-2 ${isRecalculating ? 'animate-spin' : ''}`} />
+                                {isRecalculating ? 'Recalculating...' : 'Recalculate'}
+                            </Button>
+                            {selectedPeriod?.semester === "1" && evictedDormerIds.length > 0 && (
+                                <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={() => setConfirmArchiveOpen(true)}
+                                >
+                                    <UserMinus className="w-4 h-4 mr-2" />
+                                    Archive Evicted ({evictedDormerIds.length})
+                                </Button>
+                            )}
+                            {filteredAndSortedResults.length > 0 && (
+                                <BatchSendResults
+                                    evaluationPeriodId={selectedPeriodId}
+                                    results={filteredAndSortedResults}
+                                    allResults={results}
+                                    dormers={dormers}
+                                    getRank={getActualRank}
+                                    evictedCount={evictedCount}
+                                />
+                            )}
+                        </div>
+                    )}
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
@@ -231,20 +302,6 @@ export default function ResultsPage() {
                         {uniqueRooms.map(room => (
                             <SelectItem key={room} value={room}>Room {room}</SelectItem>
                         ))}
-                    </SelectContent>
-                </Select>
-
-                <Select value={selectedEvictedCount} onValueChange={setSelectedEvictedCount}>
-                    <SelectTrigger>
-                        <SelectValue placeholder="Count of dormers to be evicted" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="0">0</SelectItem>
-                        <SelectItem value="1">1</SelectItem>
-                        <SelectItem value="2">2</SelectItem>
-                        <SelectItem value="3">3</SelectItem>
-                        <SelectItem value="4">4</SelectItem>
-                        <SelectItem value="5">5</SelectItem>
                     </SelectContent>
                 </Select>
 
@@ -274,9 +331,16 @@ export default function ResultsPage() {
                             Rankings
                         </span>
                         {selectedPeriodId && (
-                            <Badge variant="secondary">
-                                {filteredAndSortedResults.length} Result{filteredAndSortedResults.length !== 1 ? 's' : ''}
-                            </Badge>
+                            <div className="flex items-center gap-2">
+                                {evictedCount > 0 && (
+                                    <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5">
+                                        Evicted Cutoff: {evictedCount}
+                                    </Badge>
+                                )}
+                                <Badge variant="secondary">
+                                    {filteredAndSortedResults.length} Result{filteredAndSortedResults.length !== 1 ? 's' : ''}
+                                </Badge>
+                            </div>
                         )}
                     </CardTitle>
                 </CardHeader>
@@ -313,6 +377,7 @@ export default function ResultsPage() {
                                     const rank = getActualRank(result.id)
                                     const dormer = getDormerInfo(result.target_dormer_id)
                                     const isTopThree = rank <= 3
+                                    const { isEvicted, isTiedAtCutoff } = getEvictionStatus(result.id, results, evictedCount)
 
                                     return (
                                         <div
@@ -325,11 +390,20 @@ export default function ResultsPage() {
                                             </div>
 
                                             <div className="flex-1">
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex flex-wrap items-center gap-2">
                                                     <p className="font-semibold text-foreground">
                                                         {dormer ? `${dormer.first_name} ${dormer.last_name}` : 'Unknown Dormer'}
                                                     </p>
                                                     {isTopThree && getRankBadge(rank)}
+                                                    {isEvicted && (
+                                                        <Badge variant="destructive">Evicted</Badge>
+                                                    )}
+                                                    {isTiedAtCutoff && (
+                                                        <Badge variant="outline" className="bg-amber-500/15 text-amber-700 border-amber-300 gap-1">
+                                                            <AlertTriangle className="w-3 h-3" />
+                                                            Tie at Cutoff
+                                                        </Badge>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                                                     <span>Room {dormer?.room || 'N/A'}</span>
@@ -364,8 +438,8 @@ export default function ResultsPage() {
                                                         evaluationPeriodId={selectedPeriodId}
                                                         totalScore={result.total_weighted_score}
                                                         rank={rank}
-                                                        numberOfEvicted={selectedEvictedCount}
-                                                        totalResultsCount={results.length}
+                                                        isEvicted={isEvicted}
+                                                        isTiedAtCutoff={isTiedAtCutoff}
                                                     />
                                                 )}
                                             </div>
@@ -377,6 +451,40 @@ export default function ResultsPage() {
                     </ScrollArea>
                 </CardContent>
             </Card>
+                </TabsContent>
+
+                <TabsContent value="annual">
+                    <AnnualResultsView
+                        dormers={dormers}
+                        evaluationPeriods={evaluationPeriods}
+                        onDormersUpdated={fetchDormers}
+                    />
+                </TabsContent>
+            </Tabs>
+
+            <AlertDialog open={confirmArchiveOpen} onOpenChange={setConfirmArchiveOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Archive 1st Semester Evicted Dormers?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will mark <b>{evictedDormerIds.length}</b> evicted dormer{evictedDormerIds.length !== 1 ? "s" : ""} as <b>evicted</b> so they no longer appear in 2nd semester evaluation lists while keeping their 1st semester scores intact.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isArchiving}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={isArchiving}
+                            onClick={(e) => {
+                                e.preventDefault()
+                                handleArchiveEvicted()
+                            }}
+                            className="bg-destructive hover:bg-destructive/90"
+                        >
+                            {isArchiving ? "Archiving..." : "Archive Evicted"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

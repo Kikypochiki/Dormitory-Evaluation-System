@@ -340,3 +340,95 @@ export const getEvictedResultsEmail = (dormerName: string, criteriaResults: { na
 </html>
     `.trim();
 };
+
+
+export const getAnnualResultsEmail = (
+    dormerName: string,
+    sem1Score: number | null,
+    sem2Score: number | null,
+    combinedScore: number,
+    rank: number,
+    schoolYear: string,
+    isEvicted: boolean
+) => {
+    const headerGradient = isEvicted
+        ? "linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)"
+        : "linear-gradient(135deg, #10b981 0%, #059669 100%)";
+    const statusText = isEvicted
+        ? "Based on the combined school year evaluation results, you have been placed on the eviction list for the next academic year. Please coordinate with the dormitory administration for next steps."
+        : "Congratulations! Based on the combined school year evaluation results, you have retained your dormitory slot for the next academic year.";
+
+    return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Annual Evaluation Results</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 40px 20px;">
+        <tr>
+            <td align="center">
+                <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                    <tr>
+                        <td style="background: ${headerGradient}; padding: 36px 30px; text-align: center;">
+                            <h1 style="margin: 0; color: #ffffff; font-size: 26px; font-weight: 700;">
+                                Dormitory Evaluation System
+                            </h1>
+                            <p style="margin: 8px 0 0 0; color: #f9fafb; font-size: 14px;">
+                                Full School Year Combined Results — AY ${schoolYear}
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 36px 30px;">
+                            <h2 style="margin: 0 0 16px 0; color: #1f2937; font-size: 20px;">
+                                Hello ${dormerName},
+                            </h2>
+                            <p style="margin: 0 0 24px 0; color: #4b5563; font-size: 15px; line-height: 1.6;">
+                                ${statusText}
+                            </p>
+                            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; margin-bottom: 24px;">
+                                <tr style="border-bottom: 1px solid #e5e7eb;">
+                                    <td style="padding: 12px 0; color: #4b5563;">1st Semester Score</td>
+                                    <td style="padding: 12px 0; text-align: right; font-weight: 600; color: #1f2937;">
+                                        ${sem1Score !== null ? sem1Score.toFixed(2) : "N/A"}
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #e5e7eb;">
+                                    <td style="padding: 12px 0; color: #4b5563;">2nd Semester Score</td>
+                                    <td style="padding: 12px 0; text-align: right; font-weight: 600; color: #1f2937;">
+                                        ${sem2Score !== null ? sem2Score.toFixed(2) : "N/A"}
+                                    </td>
+                                </tr>
+                                <tr style="border-bottom: 2px solid #e5e7eb;">
+                                    <td style="padding: 14px 0; font-weight: 700; color: #1f2937;">Combined Final Score</td>
+                                    <td style="padding: 14px 0; text-align: right; font-weight: 700; font-size: 18px; color: ${isEvicted ? "#dc2626" : "#059669"};">
+                                        ${combinedScore.toFixed(2)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 12px 0; color: #4b5563;">Final Annual Rank</td>
+                                    <td style="padding: 12px 0; text-align: right; font-weight: 700; color: #1f2937;">
+                                        #${rank}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="background-color: #f9fafb; padding: 24px; text-align: center; border-top: 1px solid #e5e7eb;">
+                            <p style="margin: 0; color: #9ca3af; font-size: 12px;">
+                                © ${new Date().getFullYear()} Dormitory Evaluation System. All rights reserved.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+    `.trim();
+};

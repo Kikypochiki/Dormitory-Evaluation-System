@@ -3,15 +3,32 @@
 import { ColumnDef, Row } from "@tanstack/react-table"
 import { Dormer } from "@/types"
 import { Button } from "@/components/ui/button"
-import { ArrowUpDown, MoreHorizontal, Edit, Delete} from "lucide-react"
+import { ArrowUpDown, MoreHorizontal, Edit, Delete, UserMinus, UserCheck } from "lucide-react"
 import React from "react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel} from "@/components/ui/dropdown-menu"
+import { Badge } from "@/components/ui/badge"
 import { DormerEditInfo } from "./components/dormer-edit-info"
 import { DormerDelete } from "./components/dormer-delete"
+import { getDormerStatus, updateDormerStatus } from "@/lib/dormer-status"
+import { toast } from "sonner"
 
 const ActionsCell: React.FC<{ dormer: Dormer }> = ({ dormer }) => {
   const [openEdit, setOpenEdit] = React.useState(false)
   const [openDelete, setOpenDelete] = React.useState(false)
+  const status = getDormerStatus(dormer)
+
+  const handleStatusToggle = async (nextStatus: "active" | "evicted") => {
+    const { savedToDb, missingColumn } = await updateDormerStatus([dormer.id], nextStatus)
+    if (savedToDb) {
+      toast.success(`${dormer.first_name} marked as ${nextStatus}`)
+    } else if (missingColumn) {
+      toast.success(`${dormer.first_name} marked as ${nextStatus} (saved locally — add status column in Supabase to persist across devices)`)
+    } else {
+      toast.error("Failed to update dormer status")
+      return
+    }
+    window.dispatchEvent(new Event("dormers-status-updated"))
+  }
 
   return (
     <>
@@ -29,6 +46,17 @@ const ActionsCell: React.FC<{ dormer: Dormer }> = ({ dormer }) => {
             <Edit className="ml-2 h-4 w-4 text-primary" />
             Edit
           </DropdownMenuItem>
+          {status === "active" ? (
+            <DropdownMenuItem onSelect={() => handleStatusToggle("evicted")}>
+              <UserMinus className="ml-2 h-4 w-4 text-amber-600" />
+              Mark as Evicted
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => handleStatusToggle("active")}>
+              <UserCheck className="ml-2 h-4 w-4 text-emerald-600" />
+              Restore to Active
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => setOpenDelete(true)}>
             <Delete className="ml-2 h-4 w-4 text-red-500" />
             Delete
@@ -85,6 +113,24 @@ export const columns: ColumnDef<Dormer>[] = [
     },
     cell: ({ row }: { row: Row<Dormer> }) => {
       return <div className="max-w-[200px] truncate">{row.getValue("email")}</div>
+    },
+  },
+  {
+    accessorKey: "status",
+    header: "Status",
+    cell: ({ row }: { row: Row<Dormer> }) => {
+      const status = getDormerStatus(row.original)
+      if (status === "evicted") {
+        return <Badge variant="destructive">Evicted</Badge>
+      }
+      if (status === "inactive") {
+        return <Badge variant="secondary">Inactive</Badge>
+      }
+      return (
+        <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 border-emerald-200">
+          Active
+        </Badge>
+      )
     },
   },
   {
