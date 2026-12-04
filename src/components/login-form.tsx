@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import React, { useState, useEffect } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { isSignupAllowed } from "@/lib/auth"
@@ -38,6 +39,28 @@ export function LoginForm({
       toast.error("Access denied. Administrator privileges are required.");
     }
   }, [isUnauthorized]);
+
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      toast.error("Please enter your email address first to reset your password.");
+      return;
+    }
+    setIsResettingPassword(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      if (error) {
+        toast.error("Failed to send reset email: " + error.message);
+      } else {
+        toast.success("Password reset link sent! Check your email inbox.");
+      }
+    } finally {
+      setIsResettingPassword(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,12 +102,14 @@ export function LoginForm({
               <Field>
                 <div className="flex items-center">
                   <FieldLabel htmlFor="password">Password</FieldLabel>
-                  <a
-                    href="#"
-                    className="ml-auto text-sm underline-offset-4 hover:underline"
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    disabled={isResettingPassword}
+                    className="ml-auto text-sm underline-offset-4 hover:underline text-muted-foreground hover:text-foreground disabled:opacity-50"
                   >
-                    Forgot your password?
-                  </a>
+                    {isResettingPassword ? "Sending..." : "Forgot your password?"}
+                  </button>
                 </div>
                 <Input id="password" type="password"
                   required
@@ -102,7 +127,7 @@ export function LoginForm({
                 </Button>
                 {signupAllowed && (
                   <FieldDescription className="text-center">
-                    Don&apos;t have an account? <a href="/signup">Sign up</a>
+                    Don&apos;t have an account? <Link href="/signup" className="underline underline-offset-4">Sign up</Link>
                   </FieldDescription>
                 )}
               </Field>
@@ -111,8 +136,7 @@ export function LoginForm({
         </CardContent>
       </Card>
       <FieldDescription className="px-6 text-center">
-        By clicking continue, you agree to our <a href="#">Terms of Service</a>{" "}
-        and <a href="#">Privacy Policy</a>.
+        Authorized dormitory administrators only.
       </FieldDescription>
     </div>
   )

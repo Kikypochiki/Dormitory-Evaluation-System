@@ -31,9 +31,23 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { getEvaluatorInvitationEmail } from "@/lib/email-templates"
 import { isDormerActive } from "@/lib/dormer-status"
 
-export function ManageEvaluators({ evaluationId, trigger, onSuccess }: { evaluationId?: string | number, trigger?: React.ReactNode, onSuccess?: () => void }) {
+export function ManageEvaluators({
+    evaluationId,
+    trigger,
+    onSuccess,
+    open: controlledOpen,
+    onOpenChange: controlledOnOpenChange,
+}: {
+    evaluationId?: string | number
+    trigger?: React.ReactNode
+    onSuccess?: () => void
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
+}) {
     const supabase = React.useMemo(() => createClient(), [])
-    const [open, setOpen] = React.useState(false)
+    const [internalOpen, setInternalOpen] = React.useState(false)
+    const open = controlledOpen ?? internalOpen
+    const setOpen = controlledOnOpenChange ?? setInternalOpen
     const [evaluatorsIDs, setEvaluatorsIDs] = React.useState<PeriodEvaluators[]>([])
     const [dormers, setDormers] = React.useState<Dormer[]>([])
     const [selectedEvaluators, setSelectedEvaluators] = React.useState<string[]>([])

@@ -26,11 +26,21 @@ import { Progress } from "@/components/ui/progress"
 interface EvaluationObjectiveInputProps {
     evaluationId: string
     onSuccess?: () => void
-    trigger: React.ReactNode
+    trigger?: React.ReactNode
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
 }
 
-export function EvaluationObjectiveInput({ evaluationId, onSuccess, trigger }: EvaluationObjectiveInputProps) {
-    const [open, setOpen] = React.useState(false)
+export function EvaluationObjectiveInput({
+    evaluationId,
+    onSuccess,
+    trigger,
+    open: controlledOpen,
+    onOpenChange: controlledOnOpenChange,
+}: EvaluationObjectiveInputProps) {
+    const [internalOpen, setInternalOpen] = React.useState(false)
+    const open = controlledOpen ?? internalOpen
+    const setOpen = controlledOnOpenChange ?? setInternalOpen
     const [isInputOpen, setIsInputOpen] = React.useState(false)
     const supabase = createClient()
     const [dormers, setDormers] = React.useState<Dormer[]>([])
@@ -244,9 +254,11 @@ export function EvaluationObjectiveInput({ evaluationId, onSuccess, trigger }: E
     return (
         <>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogTrigger asChild>
-                    {trigger}
-                </DialogTrigger>
+                {trigger && (
+                    <DialogTrigger asChild>
+                        {trigger}
+                    </DialogTrigger>
+                )}
                 <DialogContent className="!w-[80vw] !max-w-[900px] h-[80vh] flex flex-col p-0 gap-0 overflow-hidden">
                     <div className="p-6 pb-4 border-b">
                         <DialogHeader>

@@ -1,5 +1,6 @@
 "use client"
 import React from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -41,9 +42,9 @@ export function SignupForm({
             </CardDescription>
           </CardHeader>
           <CardContent className="text-center">
-            <a href="/login" className="text-sm font-medium text-primary underline underline-offset-4">
+            <Link href="/login" className="text-sm font-medium text-primary underline underline-offset-4">
               Return to Sign In
-            </a>
+            </Link>
           </CardContent>
         </Card>
       </div>
@@ -125,7 +126,7 @@ export function SignupForm({
                   Create Account
                 </Button>
                 <FieldDescription className="text-center">
-                  Already have an account? <a href="/login">Sign in</a>
+                  Already have an account? <Link href="/login" className="underline underline-offset-4">Sign in</Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>
@@ -133,8 +134,7 @@ export function SignupForm({
         </CardContent>
       </Card>
       <FieldDescription className="px-6 text-center">
-        By clicking continue, you agree to our <a href="#">Terms of Service</a>{" "}
-        and <a href="#">Privacy Policy</a>.
+        Authorized dormitory administrators only.
       </FieldDescription>
     </div>
   )

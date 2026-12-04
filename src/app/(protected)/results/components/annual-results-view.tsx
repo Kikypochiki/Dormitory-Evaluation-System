@@ -493,7 +493,7 @@ export function AnnualResultsView({
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <ScrollArea className="h-[calc(100vh-440px)] pr-4">
+                    <ScrollArea className="min-h-[300px] h-[calc(100vh-380px)] pr-4">
                         {!selectedSchoolYearId ? (
                             <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
                                 <Trophy className="w-12 h-12 mb-4 opacity-50" />

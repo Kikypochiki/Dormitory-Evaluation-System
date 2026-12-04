@@ -504,7 +504,7 @@ export default function EvaluatorPage() {
                         {isSelf && <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-0.5"><Check className="h-2 w-2" /> You</Badge>}
                       </div>
                       <div className="text-sm text-muted-foreground truncate flex items-center gap-2">
-                        <span className="bg-muted px-1.5 rounded textxs font-medium text-muted-foreground/80">Room {d.room}</span>
+                        <span className="bg-muted px-1.5 rounded text-xs font-medium text-muted-foreground/80">Room {d.room}</span>
                       </div>
                     </div>
                   </div>

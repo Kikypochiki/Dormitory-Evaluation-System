@@ -48,9 +48,9 @@ export function EvaluationDelete({ onSuccess, evaluationId, open, onOpenChange, 
             )}
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Are you sure you want to delete this evaluator?</AlertDialogTitle>
+                    <AlertDialogTitle>Are you sure you want to delete this evaluation session?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete the evaluator from the system.
+                        This action cannot be undone. This will permanently delete the evaluation session and its associated data from the system.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

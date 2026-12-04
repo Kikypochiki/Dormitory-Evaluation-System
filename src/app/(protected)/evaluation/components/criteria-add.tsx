@@ -30,9 +30,21 @@ import { Criteria, PeriodCriteria } from "@/types";
 import { Progress } from "@/components/ui/progress"
 import CriterionAdd from "./criterion-add"
 
-export function CriteriaAdd({ evaluationId, trigger }: { evaluationId: string, trigger: React.ReactNode }) {
+export function CriteriaAdd({
+    evaluationId,
+    trigger,
+    open: controlledOpen,
+    onOpenChange: controlledOnOpenChange,
+}: {
+    evaluationId: string
+    trigger?: React.ReactNode
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
+}) {
     const supabase = createClient();
-    const [open, setOpen] = React.useState(false);
+    const [internalOpen, setInternalOpen] = React.useState(false);
+    const open = controlledOpen ?? internalOpen;
+    const setOpen = controlledOnOpenChange ?? setInternalOpen;
     const [criteria, setCriteria] = React.useState<Criteria[]>([]);
     const [periodCriteria, setPeriodCriteria] = React.useState<PeriodCriteria[]>([]);
     const [currentWeight, setCurrentWeight] = React.useState(0);
@@ -393,9 +405,11 @@ export function CriteriaAdd({ evaluationId, trigger }: { evaluationId: string, t
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                {trigger}
-            </DialogTrigger>
+            {trigger && (
+                <DialogTrigger asChild>
+                    {trigger}
+                </DialogTrigger>
+            )}
             <DialogContent className="!w-[80vw] !max-w-[1000px] h-[80vh] flex flex-col p-0 gap-0 overflow-hidden">
                 <div className="p-6 pb-2 border-b">
                     <DialogHeader>

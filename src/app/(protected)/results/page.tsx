@@ -279,9 +279,9 @@ export default function ResultsPage() {
                         </div>
                     )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3">
                 <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full sm:w-[240px]">
                         <SelectValue placeholder="Select Evaluation Period" />
                     </SelectTrigger>
                     <SelectContent>
@@ -294,7 +294,7 @@ export default function ResultsPage() {
                 </Select>
 
                 <Select value={selectedRoom} onValueChange={setSelectedRoom}>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full sm:w-[150px]">
                         <SelectValue placeholder="Filter by Room" />
                     </SelectTrigger>
                     <SelectContent>
@@ -306,7 +306,7 @@ export default function ResultsPage() {
                 </Select>
 
                 <Select value={sortOrder} onValueChange={(v: 'asc' | 'desc') => setSortOrder(v)}>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full sm:w-[180px]">
                         <SelectValue placeholder="Sort Order" />
                     </SelectTrigger>
                     <SelectContent>
@@ -320,6 +320,7 @@ export default function ResultsPage() {
                     placeholder="Search by name or room..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full sm:flex-1 sm:min-w-[200px]"
                 />
             </div>
 
@@ -345,7 +346,7 @@ export default function ResultsPage() {
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <ScrollArea className="h-[calc(100vh-400px)] pr-4">
+                    <ScrollArea className="min-h-[300px] h-[calc(100vh-360px)] pr-4">
                         {!selectedPeriodId ? (
                             <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
                                 <TrendingUp className="w-12 h-12 mb-4 opacity-50" />

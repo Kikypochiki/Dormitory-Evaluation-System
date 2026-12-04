@@ -54,6 +54,9 @@ export default function EvaluationPage() {
     const [evaluations, setEvaluations] = React.useState<EvaluationPeriod[]>([])
     const [isLoading, setIsLoading] = React.useState(true)
     const [updatingStatusId, setUpdatingStatusId] = React.useState<string | null>(null)
+    const [activeDialog, setActiveDialog] = React.useState<
+        { type: "criteria" | "evaluators" | "objective" | "delete"; evaluation: EvaluationPeriod } | null
+    >(null)
     const [editingEvictedPeriod, setEditingEvictedPeriod] = React.useState<EvaluationPeriod | null>(null)
     const [evictedCountInput, setEvictedCountInput] = React.useState<string>("0")
     const [isSavingEvicted, setIsSavingEvicted] = React.useState(false)
@@ -282,37 +285,29 @@ export default function EvaluationPage() {
                                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                             <DropdownMenuSeparator />
 
-                                            <CriteriaAdd
-                                                evaluationId={evaluation.id}
-                                                trigger={
-                                                    <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50">
-                                                        <FileText className="mr-2 h-4 w-4" />
-                                                        <span>Manage Criteria</span>
-                                                    </div>
-                                                }
-                                            />
+                                            <DropdownMenuItem
+                                                onSelect={() => setActiveDialog({ type: "criteria", evaluation })}
+                                                className="cursor-pointer"
+                                            >
+                                                <FileText className="mr-2 h-4 w-4" />
+                                                <span>Manage Criteria</span>
+                                            </DropdownMenuItem>
 
-                                            <ManageEvaluators
-                                                evaluationId={evaluation.id}
-                                                onSuccess={fetchEvaluations}
-                                                trigger={
-                                                    <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50">
-                                                        <Users className="mr-2 h-4 w-4" />
-                                                        <span>Manage Evaluators</span>
-                                                    </div>
-                                                }
-                                            />
+                                            <DropdownMenuItem
+                                                onSelect={() => setActiveDialog({ type: "evaluators", evaluation })}
+                                                className="cursor-pointer"
+                                            >
+                                                <Users className="mr-2 h-4 w-4" />
+                                                <span>Manage Evaluators</span>
+                                            </DropdownMenuItem>
 
-                                            <EvaluationObjectiveInput
-                                                evaluationId={evaluation.id}
-                                                onSuccess={fetchEvaluations}
-                                                trigger={
-                                                    <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50">
-                                                        <FileText className="mr-2 h-4 w-4" />
-                                                        <span>Input Objective</span>
-                                                    </div>
-                                                }
-                                            />
+                                            <DropdownMenuItem
+                                                onSelect={() => setActiveDialog({ type: "objective", evaluation })}
+                                                className="cursor-pointer"
+                                            >
+                                                <FileText className="mr-2 h-4 w-4" />
+                                                <span>Input Objective</span>
+                                            </DropdownMenuItem>
 
                                             {evaluation.semester === '1' && (
                                                 <DropdownMenuItem
@@ -326,16 +321,13 @@ export default function EvaluationPage() {
 
                                             <DropdownMenuSeparator />
 
-                                            <EvaluationDelete
-                                                evaluationId={evaluation.id}
-                                                onSuccess={fetchEvaluations}
-                                                trigger={
-                                                    <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-destructive hover:text-destructive-foreground focus:bg-destructive focus:text-destructive-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive">
-                                                        <Trash2 className="mr-2 h-4 w-4" />
-                                                        <span>Delete Session</span>
-                                                    </div>
-                                                }
-                                            />
+                                            <DropdownMenuItem
+                                                onSelect={() => setActiveDialog({ type: "delete", evaluation })}
+                                                className="cursor-pointer text-destructive focus:bg-destructive focus:text-destructive-foreground"
+                                            >
+                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                <span>Delete Session</span>
+                                            </DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>
@@ -381,6 +373,49 @@ export default function EvaluationPage() {
                         </Card>
                     ))}
                 </div>
+            )}
+
+            {activeDialog?.type === "criteria" && (
+                <CriteriaAdd
+                    evaluationId={activeDialog.evaluation.id}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setActiveDialog(null)
+                    }}
+                />
+            )}
+
+            {activeDialog?.type === "evaluators" && (
+                <ManageEvaluators
+                    evaluationId={activeDialog.evaluation.id}
+                    onSuccess={fetchEvaluations}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setActiveDialog(null)
+                    }}
+                />
+            )}
+
+            {activeDialog?.type === "objective" && (
+                <EvaluationObjectiveInput
+                    evaluationId={activeDialog.evaluation.id}
+                    onSuccess={fetchEvaluations}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setActiveDialog(null)
+                    }}
+                />
+            )}
+
+            {activeDialog?.type === "delete" && (
+                <EvaluationDelete
+                    evaluationId={activeDialog.evaluation.id}
+                    onSuccess={fetchEvaluations}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setActiveDialog(null)
+                    }}
+                />
             )}
 
             <Dialog
