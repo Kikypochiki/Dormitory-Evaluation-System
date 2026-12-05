@@ -12,6 +12,7 @@ import {
 import { ExtendedPeriodCriteria, SubjectiveScores, Dormer } from "@/types"
 import { createClient } from "@/lib/supabase/client"
 import { storeResultsPerDormer } from "@/lib/store-results"
+import { fetchFeedbackByEvaluator, saveEvaluatorFeedback } from "@/lib/evaluator-feedback"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -39,6 +40,7 @@ export function EvaluationEdit({
     const supabase = createClient()
     const [isLoading, setIsLoading] = useState(false)
     const [scoresMap, setScoresMap] = useState<Record<string, number | "">>({})
+    const [feedbackComment, setFeedbackComment] = useState("")
     const [dormer, setDormer] = useState<Dormer | null>(null)
     const [periodCriteria, setPeriodCriteria] = useState<ExtendedPeriodCriteria[]>([])
     useEffect(() => {
@@ -107,6 +109,8 @@ export function EvaluationEdit({
                     if (s && s.period_criteria_id) mapping[String(s.period_criteria_id)] = s.score ?? 0
                 })
                 setScoresMap(mapping)
+                const fbMap = await fetchFeedbackByEvaluator(evaluationPeriodId, evaluatorId)
+                setFeedbackComment(fbMap[targetDormerId] ?? "")
             } catch (error) {
                 console.error("Error fetching scores:", error)
                 toast.error("Failed to load existing scores.")
@@ -150,6 +154,15 @@ export function EvaluationEdit({
                 if (error) {
                     throw error
                 }
+            }
+
+            if (evaluationPeriodId && evaluatorId && targetDormerId) {
+                await saveEvaluatorFeedback({
+                    evaluationPeriodId,
+                    periodEvaluatorId: evaluatorId,
+                    targetDormerId,
+                    comment: feedbackComment,
+                })
             }
 
             if (evaluationPeriodId) {
@@ -242,6 +255,26 @@ export function EvaluationEdit({
                                     </CardContent>
                                 </Card>
                             ))}
+
+                            <div className="space-y-2 pt-2">
+                                <div className="flex justify-between items-baseline">
+                                    <label htmlFor="edit-evaluator-feedback" className="text-sm font-medium">
+                                        Optional Remarks / Feedback
+                                    </label>
+                                    <span className="text-xs text-muted-foreground">
+                                        {feedbackComment.length}/500
+                                    </span>
+                                </div>
+                                <textarea
+                                    id="edit-evaluator-feedback"
+                                    rows={3}
+                                    maxLength={500}
+                                    placeholder="Share constructive notes (anonymous to the dormer)..."
+                                    value={feedbackComment}
+                                    onChange={(e) => setFeedbackComment(e.target.value)}
+                                    className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                />
+                            </div>
                         </div>
                     ) : (
                         <div>Loading dormer information...</div>

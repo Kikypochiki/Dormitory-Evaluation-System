@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Plus, MoreHorizontal, Calendar, Users, FileText, Trash2, CheckCircle2, Clock, AlertCircle, UserMinus } from 'lucide-react'
+import { Plus, MoreHorizontal, Calendar, Users, FileText, Trash2, CheckCircle2, Clock, AlertCircle, UserMinus, ShieldAlert } from 'lucide-react'
 import { EvaluationAddForm } from '../evaluation/components/evaluation-add-form'
 import { EvaluationPeriod } from '@/types'
 import { createClient } from '@/lib/supabase/client'
@@ -19,6 +19,7 @@ import { EvaluationDelete } from '../evaluation/components/evaluation-delete'
 import { ManageEvaluators } from '../evaluation/components/manage-evaluators'
 import { CriteriaAdd } from './components/criteria-add'
 import { EvaluationObjectiveInput } from './components/evaluation-objective-input'
+import { EvaluatorAuditDialog } from './components/evaluator-audit-dialog'
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -55,7 +56,7 @@ export default function EvaluationPage() {
     const [isLoading, setIsLoading] = React.useState(true)
     const [updatingStatusId, setUpdatingStatusId] = React.useState<string | null>(null)
     const [activeDialog, setActiveDialog] = React.useState<
-        { type: "criteria" | "evaluators" | "objective" | "delete"; evaluation: EvaluationPeriod } | null
+        { type: "criteria" | "evaluators" | "objective" | "audit" | "delete"; evaluation: EvaluationPeriod } | null
     >(null)
     const [editingEvictedPeriod, setEditingEvictedPeriod] = React.useState<EvaluationPeriod | null>(null)
     const [evictedCountInput, setEvictedCountInput] = React.useState<string>("0")
@@ -331,6 +332,14 @@ export default function EvaluationPage() {
                                                 <span>Input Objective</span>
                                             </DropdownMenuItem>
 
+                                            <DropdownMenuItem
+                                                onSelect={() => setActiveDialog({ type: "audit", evaluation })}
+                                                className="cursor-pointer"
+                                            >
+                                                <ShieldAlert className="mr-2 h-4 w-4 text-amber-600" />
+                                                <span>Bias / Anomaly Audit</span>
+                                            </DropdownMenuItem>
+
                                             {evaluation.semester === '1' && (
                                                 <DropdownMenuItem
                                                     onSelect={() => openEvictedDialog(evaluation)}
@@ -451,6 +460,17 @@ export default function EvaluationPage() {
                 <EvaluationObjectiveInput
                     evaluationId={activeDialog.evaluation.id}
                     onSuccess={fetchEvaluations}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setActiveDialog(null)
+                    }}
+                />
+            )}
+
+            {activeDialog?.type === "audit" && (
+                <EvaluatorAuditDialog
+                    evaluationId={activeDialog.evaluation.id}
+                    evaluationTitle={activeDialog.evaluation.title}
                     open
                     onOpenChange={(open) => {
                         if (!open) setActiveDialog(null)

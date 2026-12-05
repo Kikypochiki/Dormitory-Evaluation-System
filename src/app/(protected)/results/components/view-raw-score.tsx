@@ -12,7 +12,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dormer } from "@/types"
 import { createClient } from "@/lib/supabase/client"
-import { Loader2, Copy } from "lucide-react"
+import { fetchAnonymousFeedbackForDormer } from "@/lib/evaluator-feedback"
+import { Loader2, Copy, MessageSquare } from "lucide-react"
 import { toast } from "sonner"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
@@ -53,6 +54,7 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
     const [scores, setScores] = useState<CriteriaScoreRow[]>([])
     const [rawSubjective, setRawSubjective] = useState<RawSubjectiveRow[]>([])
     const [rawObjective, setRawObjective] = useState<RawObjectiveRow[]>([])
+    const [feedbackComments, setFeedbackComments] = useState<string[]>([])
     const [loading, setLoading] = useState(false)
     const supabase = React.useMemo(() => createClient(), [])
 
@@ -62,7 +64,7 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
 
         const fetchScores = async () => {
             setLoading(true)
-            const [criteriaRes, subRes, objRes] = await Promise.all([
+            const [criteriaRes, subRes, objRes, comments] = await Promise.all([
                 supabase
                     .from('results_per_criteria')
                     .select(`
@@ -100,6 +102,7 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
                     `)
                     .eq('target_dormer_id', dormer.id)
                     .eq('evaluation_period_id', evaluation_period_id),
+                fetchAnonymousFeedbackForDormer(evaluation_period_id, dormer.id),
             ])
 
             if (cancelled) return
@@ -113,6 +116,7 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
             if (!objRes.error && objRes.data) {
                 setRawObjective(objRes.data as unknown as RawObjectiveRow[])
             }
+            setFeedbackComments(comments)
 
             setLoading(false)
         }
@@ -149,9 +153,12 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
                 </DialogHeader>
 
                 <Tabs defaultValue="criteria" className="w-full mt-4">
-                    <TabsList className="grid w-full grid-cols-2">
+                    <TabsList className="grid w-full grid-cols-3">
                         <TabsTrigger value="criteria">Criteria Scores</TabsTrigger>
                         <TabsTrigger value="raw">Evaluator Scores</TabsTrigger>
+                        <TabsTrigger value="feedback">
+                            Remarks ({feedbackComments.length})
+                        </TabsTrigger>
                     </TabsList>
 
                     <div className="mt-4">
@@ -241,6 +248,28 @@ export function ViewRawScore({ dormer, trigger, evaluation_period_id }: { dormer
                                             rawObjective.length === 0 && (
                                                 <p className="text-center text-muted-foreground py-8">No raw evaluator scores available.</p>
                                             )
+                                        )}
+                                    </ScrollArea>
+                                </TabsContent>
+
+                                <TabsContent value="feedback" className="space-y-4">
+                                    <ScrollArea className="h-[300px] pr-4">
+                                        {feedbackComments.length === 0 ? (
+                                            <div className="flex flex-col items-center justify-center py-10 text-muted-foreground text-sm gap-2">
+                                                <MessageSquare className="h-6 w-6 opacity-40" />
+                                                <p>No qualitative remarks submitted for this dormer.</p>
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-3">
+                                                {feedbackComments.map((comment, idx) => (
+                                                    <div key={idx} className="rounded-lg border bg-muted/30 p-3.5 text-sm leading-relaxed">
+                                                        <p className="text-xs font-medium text-muted-foreground mb-1">
+                                                            Anonymous Remark #{idx + 1}
+                                                        </p>
+                                                        <p className="text-foreground">{comment}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         )}
                                     </ScrollArea>
                                 </TabsContent>

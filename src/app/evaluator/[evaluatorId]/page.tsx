@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { storeResultsPerDormer } from "@/lib/store-results"
 import { isDormerActive } from "@/lib/dormer-status"
+import { fetchFeedbackByEvaluator, saveEvaluatorFeedback } from "@/lib/evaluator-feedback"
 import { toast } from "sonner"
 import { Dormer, ExtendedPeriodCriteria } from "@/types"
 import { Input } from "@/components/ui/input"
@@ -20,16 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { Progress } from "@/components/ui/progress"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -63,6 +54,11 @@ export default function EvaluatorPage() {
   const [selectedDormer, setSelectedDormer] = useState<Dormer | null>(null)
   const [extendedCriteria, setExtendedCriteria] = useState<ExtendedPeriodCriteria[]>([])
   const [scores, setScores] = useState<Record<string, string>>({})
+  const [feedbackComment, setFeedbackComment] = useState("")
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, string>>({})
+  const [submittedScoresByDormer, setSubmittedScoresByDormer] = useState<
+    Record<string, Record<string, number>>
+  >({})
   const [isLoading, setIsLoading] = useState(false)
   const [evaluatedDormers, setEvaluatedDormers] = useState<string[]>([])
   const [editDialogOpen, setEditDialogOpen] = useState(false)
@@ -166,29 +162,74 @@ export default function EvaluatorPage() {
     fetchSubjectiveCriteria()
   }, [evaluationPeriodId, supabase])
 
-  useEffect(() => {
-    const fetchEvaluatedDormers = async () => {
-      if (!evaluationPeriodId || !periodEvaluatorId) return
-
-      try {
-        const { data, error } = await supabase
+  const reloadEvaluatorProgress = async (periodId: string, evaluatorId: string) => {
+    try {
+      const [scoresRes, fbMap] = await Promise.all([
+        supabase
           .from("subjective_scores")
-          .select("target_dormer_id")
-          .eq("period_evaluator_id", periodEvaluatorId)
-          .eq("evaluation_period_id", evaluationPeriodId)
+          .select("target_dormer_id, period_criteria_id, score")
+          .eq("period_evaluator_id", evaluatorId)
+          .eq("evaluation_period_id", periodId),
+        fetchFeedbackByEvaluator(periodId, evaluatorId),
+      ])
 
-        if (error) throw error
+      if (scoresRes.error) throw scoresRes.error
 
-        const ids = Array.from(
-          new Set((data || []).map((r: { target_dormer_id: string }) => r.target_dormer_id))
-        )
+      const rows = (scoresRes.data ?? []) as {
+        target_dormer_id: string
+        period_criteria_id: string
+        score: number
+      }[]
+      const ids = Array.from(new Set(rows.map((r) => r.target_dormer_id)))
+      const byDormer: Record<string, Record<string, number>> = {}
+      for (const r of rows) {
+        if (!byDormer[r.target_dormer_id]) byDormer[r.target_dormer_id] = {}
+        byDormer[r.target_dormer_id][r.period_criteria_id] = r.score
+      }
+      setEvaluatedDormers(ids)
+      setSubmittedScoresByDormer(byDormer)
+      setFeedbackMap(fbMap)
+    } catch (error) {
+      console.error("Failed to fetch evaluated dormers:", error)
+    }
+  }
+
+  useEffect(() => {
+    if (!evaluationPeriodId || !periodEvaluatorId) return
+    let active = true
+    const load = async () => {
+      try {
+        const [scoresRes, fbMap] = await Promise.all([
+          supabase
+            .from("subjective_scores")
+            .select("target_dormer_id, period_criteria_id, score")
+            .eq("period_evaluator_id", periodEvaluatorId)
+            .eq("evaluation_period_id", evaluationPeriodId),
+          fetchFeedbackByEvaluator(evaluationPeriodId, periodEvaluatorId),
+        ])
+        if (!active || scoresRes.error) return
+        const rows = (scoresRes.data ?? []) as {
+          target_dormer_id: string
+          period_criteria_id: string
+          score: number
+        }[]
+        const ids = Array.from(new Set(rows.map((r) => r.target_dormer_id)))
+        const byDormer: Record<string, Record<string, number>> = {}
+        for (const r of rows) {
+          if (!byDormer[r.target_dormer_id]) byDormer[r.target_dormer_id] = {}
+          byDormer[r.target_dormer_id][r.period_criteria_id] = r.score
+        }
         setEvaluatedDormers(ids)
+        setSubmittedScoresByDormer(byDormer)
+        setFeedbackMap(fbMap)
       } catch (error) {
         console.error("Failed to fetch evaluated dormers:", error)
       }
     }
-
-    fetchEvaluatedDormers()
+    void load()
+    return () => {
+      active = false
+    }
   }, [evaluationPeriodId, periodEvaluatorId, supabase])
 
   useEffect(() => {
@@ -313,6 +354,15 @@ export default function EvaluatorPage() {
         }
       }
 
+      if (feedbackComment.trim()) {
+        await saveEvaluatorFeedback({
+          evaluationPeriodId,
+          periodEvaluatorId,
+          targetDormerId: selectedDormer.id,
+          comment: feedbackComment,
+        })
+      }
+
       try {
         await storeResultsPerDormer(evaluationPeriodId)
       } catch (calcErr) {
@@ -322,8 +372,18 @@ export default function EvaluatorPage() {
       toast.success("Evaluation submitted successfully!")
       const dormerId = selectedDormer.id
       setEvaluatedDormers((prev) => Array.from(new Set([...prev, dormerId])))
+      setSubmittedScoresByDormer((prev) => ({
+        ...prev,
+        [dormerId]: Object.fromEntries(
+          scoresToProcess.map((s) => [s.period_criteria_id, s.score])
+        ),
+      }))
+      if (feedbackComment.trim()) {
+        setFeedbackMap((prev) => ({ ...prev, [dormerId]: feedbackComment.trim() }))
+      }
       setDialogOpen(false)
       setScores({})
+      setFeedbackComment("")
       setSelectedDormer(null)
     } catch (error) {
       toast.error("Failed to save evaluation")
@@ -609,7 +669,7 @@ export default function EvaluatorPage() {
         )}
       </main>
 
-      <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) setSelectedDormer(null); setDialogOpen(open); }}>
+      <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) { setSelectedDormer(null); setFeedbackComment(""); } setDialogOpen(open); }}>
         <DialogContent className="sm:max-w-lg w-[95vw] p-0 gap-0 overflow-hidden rounded-2xl">
           <DialogHeader className="p-6 pb-4 border-b bg-muted/10">
             <DialogTitle className="text-xl flex flex-col gap-1">
@@ -680,6 +740,29 @@ export default function EvaluatorPage() {
                     </div>
                   </div>
                 ))}
+
+                <div className="space-y-2 pt-2 border-t">
+                  <div className="flex justify-between items-baseline">
+                    <label htmlFor="evaluator-feedback" className="text-sm font-semibold leading-none">
+                      Optional Remarks / Feedback
+                    </label>
+                    <span className="text-xs text-muted-foreground">
+                      {feedbackComment.length}/500
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Share constructive notes (anonymous to the dormer).
+                  </p>
+                  <textarea
+                    id="evaluator-feedback"
+                    rows={3}
+                    maxLength={500}
+                    placeholder="e.g., Keeps room tidy, respects quiet hours..."
+                    value={feedbackComment}
+                    onChange={(e) => setFeedbackComment(e.target.value)}
+                    className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </div>
               </div>
             ) : (
               <div className="flex items-center justify-center p-8 text-muted-foreground">
@@ -701,33 +784,119 @@ export default function EvaluatorPage() {
         targetDormerId={editTargetDormerId ?? ""}
         evaluationPeriodId={evaluationPeriodId ?? ""}
         open={editDialogOpen}
+        onSuccessAction={() => {
+          setEditDialogOpen(false)
+          if (evaluationPeriodId && periodEvaluatorId) {
+            void reloadEvaluatorProgress(evaluationPeriodId, periodEvaluatorId)
+          }
+        }}
         onOpenChangeAction={(o) => {
           if (!o) setEditTargetDormerId(null)
           setEditDialogOpen(o)
         }}
       />
 
-      <AlertDialog open={exitDialogOpen} onOpenChange={(open) => setExitDialogOpen(open)}>
-        <AlertDialogContent className="w-[95vw] rounded-xl sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Exit Evaluation?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to exit? Ensure you have completed all assigned evaluations.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setExitDialogOpen(false)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleExit}
+      <Dialog open={exitDialogOpen} onOpenChange={setExitDialogOpen}>
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden rounded-2xl">
+          <DialogHeader className="p-6 pb-4 border-b bg-muted/20 shrink-0">
+            <DialogTitle className="text-xl">Review &amp; Finalize Evaluation</DialogTitle>
+            <p className="text-sm text-muted-foreground mt-1">
+              Review all scores and remarks before locking your submission. Once locked, you cannot re-open this link.
+            </p>
+          </DialogHeader>
+
+          <div className="flex-1 min-h-0 overflow-y-auto p-6">
+            {!allCompleted && (
+              <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-300">
+                You still have <b>{Math.max(0, totalToEvaluate - evaluatedCount)}</b> unevaluated dormer(s). Complete all evaluations before locking in.
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {dormers
+                .filter((d) => d.id !== evaluatorDormerId)
+                .map((d) => {
+                  const dormerScores = submittedScoresByDormer[d.id]
+                  const done = evaluatedDormers.includes(d.id)
+                  const remark = feedbackMap[d.id]
+                  return (
+                    <div
+                      key={d.id}
+                      className="rounded-lg border p-3.5 bg-card flex flex-col gap-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="font-semibold text-sm">
+                            {d.first_name} {d.last_name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">Room {d.room}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {done ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs px-2.5"
+                              onClick={() => {
+                                setExitDialogOpen(false)
+                                setEditTargetDormerId(d.id)
+                                setEditDialogOpen(true)
+                              }}
+                            >
+                              <Edit className="h-3 w-3 mr-1" />
+                              Edit
+                            </Button>
+                          ) : (
+                            <Badge variant="secondary" className="text-xs">Pending</Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      {done && dormerScores && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {extendedCriteria.map((pc) => (
+                            <Badge key={pc.id} variant="outline" className="text-xs font-normal">
+                              {pc.criteria.name}:{" "}
+                              <span className="font-semibold ml-1 tabular-nums">
+                                {dormerScores[pc.id] ?? "—"} / {pc.max_score}
+                              </span>
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+
+                      {remark && (
+                        <p className="text-xs text-muted-foreground italic border-l-2 border-primary/40 pl-2">
+                          &ldquo;{remark}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  )
+                })}
+            </div>
+          </div>
+
+          <DialogFooter className="p-4 px-6 border-t bg-muted/20 shrink-0 flex flex-col-reverse sm:flex-row gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setExitDialogOpen(false)}
               disabled={isExiting}
-              className="bg-red-600 text-white hover:bg-red-700 dark:hover:bg-red-700"
+            >
+              Back to List
+            </Button>
+            <Button
+              type="button"
+              onClick={handleExit}
+              disabled={isExiting || !allCompleted}
+              className="bg-emerald-600 text-white hover:bg-emerald-700"
             >
               {isExiting ? <Spinner className="mr-2 h-4 w-4" /> : null}
-              {isExiting ? "Exiting..." : "Confirm Exit"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              {isExiting ? "Submitting..." : "Confirm & Lock Submission"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

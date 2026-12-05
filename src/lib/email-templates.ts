@@ -1,3 +1,55 @@
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+export interface EmailOptionalSections {
+    adminNote?: string;
+    remarks?: string[];
+}
+
+function buildOptionalEmailSections(options?: EmailOptionalSections): string {
+    const sections: string[] = [];
+
+    const note = options?.adminNote?.trim();
+    if (note) {
+        sections.push(`
+            <div style="background-color: #eff6ff; border-left: 4px solid #3b82f6; padding: 16px 20px; border-radius: 6px; margin-top: 24px;">
+                <p style="margin: 0 0 6px 0; color: #1e40af; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">
+                    Message from Administration
+                </p>
+                <p style="margin: 0; color: #1f2937; font-size: 14px; line-height: 1.6; white-space: pre-line;">${escapeHtml(note)}</p>
+            </div>
+        `);
+    }
+
+    const remarks = (options?.remarks ?? []).map((r) => r.trim()).filter(Boolean);
+    if (remarks.length > 0) {
+        const items = remarks
+            .map(
+                (r) =>
+                    `<li style="margin: 0 0 8px 0; color: #374151; font-size: 14px; line-height: 1.5;">&ldquo;${escapeHtml(r)}&rdquo;</li>`
+            )
+            .join("");
+        sections.push(`
+            <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 16px 20px; border-radius: 8px; margin-top: 24px;">
+                <p style="margin: 0 0 10px 0; color: #374151; font-size: 14px; font-weight: 700;">
+                    Anonymous Peer Feedback
+                </p>
+                <ul style="margin: 0; padding-left: 18px;">
+                    ${items}
+                </ul>
+            </div>
+        `);
+    }
+
+    return sections.join("");
+}
+
 export const getEvaluatorInvitationEmail = (evaluatorLink: string) => {
     return `
 <!DOCTYPE html>
@@ -84,12 +136,15 @@ export const getEvaluatorInvitationEmail = (evaluatorLink: string) => {
     `.trim();
 };
 
-export const getResultsEmail = (dormerName: string, criteriaResults: { name: string, score: number, weight: number, description: string }[], totalScore: number, rank: number, schoolYear: string, semester: string) => {
+export const getResultsEmail = (dormerName: string, criteriaResults: { name: string, score: number, weight: number, description: string }[], totalScore: number, rank: number, schoolYear: string, semester: string, options?: EmailOptionalSections) => {
+    const safeDormerName = escapeHtml(dormerName);
+    const safeSchoolYear = escapeHtml(schoolYear);
+    const optionalHtml = buildOptionalEmailSections(options);
     const criteriaRows = criteriaResults.map(result => `
         <tr style="border-bottom: 1px solid #e5e7eb;">
             <td style="padding: 12px 0;">
-                <p style="margin: 0; color: #1f2937; font-weight: 600;">${result.name}</p>
-                <p style="margin: 4px 0 0 0; color: #6b7280; font-size: 12px;">${result.description}</p>
+                <p style="margin: 0; color: #1f2937; font-weight: 600;">${escapeHtml(result.name)}</p>
+                <p style="margin: 4px 0 0 0; color: #6b7280; font-size: 12px;">${escapeHtml(result.description)}</p>
             </td>
             <td style="padding: 12px 0; text-align: center; color: #4b5563;">
                 <span style="background-color: #e5e7eb; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 500;">
@@ -124,7 +179,7 @@ export const getResultsEmail = (dormerName: string, criteriaResults: { name: str
                                 📊 Evaluation Results
                             </h1>
                             <p style="margin: 10px 0 0 0; color: #ecfdf5; font-size: 16px;">
-                                S.Y. ${schoolYear} ${formattedSemester} Semester
+                                S.Y. ${safeSchoolYear} ${formattedSemester} Semester
                             </p>
                         </td>
                     </tr>
@@ -133,7 +188,7 @@ export const getResultsEmail = (dormerName: string, criteriaResults: { name: str
                     <tr>
                         <td style="padding: 40px 30px;">
                             <h2 style="margin: 0 0 10px 0; color: #1f2937; font-size: 24px; font-weight: 600;">
-                                Congratulations, ${dormerName}
+                                Congratulations, ${safeDormerName}
                             </h2>
                             <p style="margin: 0 0 30px 0; color: #6b7280; font-size: 16px;">
                                 Your evaluation results have been finalized. Here is a breakdown of your performance based on the specific criteria.
@@ -177,6 +232,8 @@ export const getResultsEmail = (dormerName: string, criteriaResults: { name: str
                                 </tbody>
                             </table>
 
+                            ${optionalHtml}
+
                             <div style="background-color: #f9fafb; padding: 20px; border-radius: 8px; margin-top: 30px; font-size: 14px; color: #6b7280; line-height: 1.6;">
                                 <p style="margin: 0;">
                                     <strong>Note:</strong> These results are aggregated from objective metrics and peer evaluations. If you have any questions regarding your score, please contact the administration.
@@ -205,12 +262,15 @@ export const getResultsEmail = (dormerName: string, criteriaResults: { name: str
     `.trim();
 };
 
-export const getEvictedResultsEmail = (dormerName: string, criteriaResults: { name: string, score: number, weight: number, description: string }[], totalScore: number, rank: number, schoolYear: string, semester: string) => {
+export const getEvictedResultsEmail = (dormerName: string, criteriaResults: { name: string, score: number, weight: number, description: string }[], totalScore: number, rank: number, schoolYear: string, semester: string, options?: EmailOptionalSections) => {
+    const safeDormerName = escapeHtml(dormerName);
+    const safeSchoolYear = escapeHtml(schoolYear);
+    const optionalHtml = buildOptionalEmailSections(options);
     const criteriaRows = criteriaResults.map(result => `
         <tr style="border-bottom: 1px solid #e5e7eb;">
             <td style="padding: 12px 0;">
-                <p style="margin: 0; color: #1f2937; font-weight: 600;">${result.name}</p>
-                <p style="margin: 4px 0 0 0; color: #6b7280; font-size: 12px;">${result.description}</p>
+                <p style="margin: 0; color: #1f2937; font-weight: 600;">${escapeHtml(result.name)}</p>
+                <p style="margin: 4px 0 0 0; color: #6b7280; font-size: 12px;">${escapeHtml(result.description)}</p>
             </td>
             <td style="padding: 12px 0; text-align: center; color: #4b5563;">
                 <span style="background-color: #e5e7eb; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 500;">
@@ -245,7 +305,7 @@ export const getEvictedResultsEmail = (dormerName: string, criteriaResults: { na
                                 📝 Evaluation Results
                             </h1>
                             <p style="margin: 10px 0 0 0; color: #fecaca; font-size: 16px;">
-                                S.Y. ${schoolYear} ${formattedSemester} Semester
+                                S.Y. ${safeSchoolYear} ${formattedSemester} Semester
                             </p>
                         </td>
                     </tr>
@@ -254,7 +314,7 @@ export const getEvictedResultsEmail = (dormerName: string, criteriaResults: { na
                     <tr>
                         <td style="padding: 40px 30px;">
                             <h2 style="margin: 0 0 10px 0; color: #1f2937; font-size: 24px; font-weight: 600;">
-                                Thank you, ${dormerName}
+                                Thank you, ${safeDormerName}
                             </h2>
                             
                             <div style="color: #4b5563; font-size: 16px; line-height: 1.6; margin-bottom: 30px;">
@@ -312,6 +372,8 @@ export const getEvictedResultsEmail = (dormerName: string, criteriaResults: { na
                                     ${criteriaRows}
                                 </tbody>
                             </table>
+
+                            ${optionalHtml}
 
                             <div style="background-color: #f9fafb; padding: 20px; border-radius: 8px; margin-top: 30px; font-size: 14px; color: #6b7280; line-height: 1.6;">
                                 <p style="margin: 0;">

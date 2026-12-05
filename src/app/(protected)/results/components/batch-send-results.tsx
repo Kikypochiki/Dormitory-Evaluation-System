@@ -2,22 +2,24 @@
 
 import React from "react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Loader2, Send } from "lucide-react"
 import { getResultsEmail, getEvictedResultsEmail } from "@/lib/email-templates"
+import { fetchAnonymousFeedbackForDormer } from "@/lib/evaluator-feedback"
 import { getEvictionStatus } from "@/lib/ranking"
 import { Dormer, Results } from "@/types"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
 
 interface BatchSendResultsProps {
     evaluationPeriodId: string
@@ -28,19 +30,25 @@ interface BatchSendResultsProps {
     evictedCount: number
 }
 
-export function BatchSendResults({ evaluationPeriodId, results, allResults, dormers, getRank, evictedCount }: BatchSendResultsProps) {
+export function BatchSendResults({
+    evaluationPeriodId,
+    results,
+    allResults,
+    dormers,
+    getRank,
+    evictedCount,
+}: BatchSendResultsProps) {
     const [sending, setSending] = React.useState(false)
-    const [confirmOpen, setConfirmOpen] = React.useState(false)
-    const supabase = createClient()
+    const [dialogOpen, setDialogOpen] = React.useState(false)
+    const [subject, setSubject] = React.useState("Dormitory Evaluation Results")
+    const [adminNote, setAdminNote] = React.useState("")
+    const [includeRemarks, setIncludeRemarks] = React.useState(false)
+    const supabase = React.useMemo(() => createClient(), [])
     const [progress, setProgress] = React.useState({ current: 0, total: 0, success: 0, failed: 0 })
 
     const handleBatchSend = async () => {
         setSending(true)
         setProgress({ current: 0, total: results.length, success: 0, failed: 0 })
-
-        // Fetch all criteria results for this period at once to minimize requests if possible
-        // But for individual emails, we might need per-student queries or one large query.
-        // Let's do a loop for simplicity and reliability first, can be optimized to bulk fetch if needed.
 
         let successCount = 0
         let failCount = 0
@@ -77,7 +85,6 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
             }
 
             try {
-                // We need to fetch criteria specifics for formatting the email
                 const { data: criteriaData, error } = await supabase
                     .from('results_per_criteria')
                     .select(`
@@ -114,6 +121,15 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
                     score: typeof item.total_score === 'number' ? item.total_score : 0
                 }))
 
+                const remarks = includeRemarks
+                    ? await fetchAnonymousFeedbackForDormer(evaluationPeriodId, dormer.id)
+                    : []
+
+                const emailOptions = {
+                    adminNote: adminNote.trim() || undefined,
+                    remarks,
+                }
+
                 const { isEvicted } = getEvictionStatus(result.id, allResults, evictedCount)
                 const emailHtml = isEvicted
                     ? getEvictedResultsEmail(
@@ -122,7 +138,8 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
                         result.total_weighted_score,
                         getRank(result.id),
                         schoolYear,
-                        semester
+                        semester,
+                        emailOptions
                     )
                     : getResultsEmail(
                         `${dormer.first_name} ${dormer.last_name}`,
@@ -130,7 +147,8 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
                         result.total_weighted_score,
                         getRank(result.id),
                         schoolYear,
-                        semester
+                        semester,
+                        emailOptions
                     )
 
                 const response = await fetch("/api/send-email", {
@@ -140,7 +158,7 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
                     },
                     body: JSON.stringify({
                         to: dormer.email,
-                        subject: `Dormitory Evaluation System`,
+                        subject: subject.trim() || "Dormitory Evaluation Results",
                         html: emailHtml,
                     }),
                 });
@@ -157,7 +175,7 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
         }
 
         setSending(false)
-        setConfirmOpen(false)
+        setDialogOpen(false)
 
         if (successCount > 0) toast.success(`Successfully sent ${successCount} emails.`)
         if (failCount > 0) toast.error(`Failed to send ${failCount} emails.`)
@@ -168,7 +186,7 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
             <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setConfirmOpen(true)}
+                onClick={() => setDialogOpen(true)}
                 disabled={sending}
             >
                 {sending ? (
@@ -179,27 +197,75 @@ export function BatchSendResults({ evaluationPeriodId, results, allResults, dorm
                 {sending ? `Sending ${progress.current}/${progress.total}` : "Send to All"}
             </Button>
 
-            <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Batch Send Evaluation Results?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            This will queue and send emails to <b>{results.length}</b> dormers containing their individual results and rankings.
-                            This process may take a moment.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={sending}>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={(e) => {
-                            e.preventDefault();
-                            handleBatchSend();
-                        }} disabled={sending}>
-                            {sending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                            Start Sending
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+                <DialogContent className="sm:max-w-[500px] max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden">
+                    <DialogHeader className="p-6 pb-4 border-b shrink-0">
+                        <DialogTitle>Batch Send Evaluation Results</DialogTitle>
+                        <DialogDescription>
+                            Customize the email before sending to <b>{results.length}</b> dormer{results.length !== 1 ? "s" : ""}.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="batch-email-subject">Email Subject</Label>
+                            <Input
+                                id="batch-email-subject"
+                                value={subject}
+                                onChange={(e) => setSubject(e.target.value)}
+                                placeholder="Dormitory Evaluation Results"
+                                disabled={sending}
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="batch-admin-note">Admin Note for All Recipients (Optional)</Label>
+                            <textarea
+                                id="batch-admin-note"
+                                rows={3}
+                                value={adminNote}
+                                onChange={(e) => setAdminNote(e.target.value)}
+                                placeholder="e.g., Clearance schedule, appeal window, or important reminders..."
+                                disabled={sending}
+                                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                        </div>
+
+                        <div className="flex items-start gap-2 pt-2 border-t">
+                            <Checkbox
+                                id="batch-include-remarks"
+                                checked={includeRemarks}
+                                onCheckedChange={(checked) => setIncludeRemarks(Boolean(checked))}
+                                disabled={sending}
+                                className="mt-0.5"
+                            />
+                            <div className="space-y-0.5">
+                                <Label htmlFor="batch-include-remarks" className="text-sm font-medium cursor-pointer">
+                                    Include each dormer&apos;s anonymous peer remarks
+                                </Label>
+                                <p className="text-xs text-muted-foreground">
+                                    Leave unchecked if you prefer to review remarks individually before sharing.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <DialogFooter className="p-4 px-6 border-t bg-muted/20 shrink-0">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setDialogOpen(false)}
+                            disabled={sending}
+                        >
+                            Cancel
+                        </Button>
+                        <Button type="button" onClick={handleBatchSend} disabled={sending}>
+                            {sending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                            {sending ? `Sending ${progress.current}/${progress.total}...` : "Start Sending"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     )
 }
