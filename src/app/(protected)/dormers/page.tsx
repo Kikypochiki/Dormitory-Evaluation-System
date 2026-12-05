@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client"
 import { columns } from "./columns";
 import { DormerAddForm } from "./components/dormer-add-form";
 import { DormerCsvImport } from "./components/dormer-csv-import";
-import { Upload, DoorOpen, UserMinus, UserCheck, X } from "lucide-react";
+import { Upload, DoorOpen, UserMinus, UserCheck, Trash2, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDormerStatus, updateDormerStatus } from "@/lib/dormer-status";
 import type { RowSelectionState } from "@tanstack/react-table";
@@ -21,6 +21,16 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
@@ -35,6 +45,7 @@ export default function DormersPage() {
     const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
     const [bulkRoomOpen, setBulkRoomOpen] = React.useState(false)
     const [bulkRoomValue, setBulkRoomValue] = React.useState("")
+    const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false)
     const [isBulkUpdating, setIsBulkUpdating] = React.useState(false)
 
     const selectedDormerIds = React.useMemo(
@@ -55,6 +66,32 @@ export default function DormersPage() {
                 toast.error("Failed to update dormer status")
                 return
             }
+            setRowSelection({})
+            await fetchDormers()
+        } finally {
+            setIsBulkUpdating(false)
+        }
+    }
+
+    const handleBulkDelete = async () => {
+        if (selectedDormerIds.length === 0) return
+        setIsBulkUpdating(true)
+        try {
+            const { error } = await supabase
+                .from("dormers")
+                .delete()
+                .in("id", selectedDormerIds)
+            if (error) {
+                console.error("Bulk delete error:", error)
+                if (error.code === "23503") {
+                    toast.error("Cannot permanently delete dormers who have existing evaluation scores. Use 'Mark Evicted' instead.")
+                } else {
+                    toast.error("Failed to delete selected dormers")
+                }
+                return
+            }
+            toast.success(`Deleted ${selectedDormerIds.length} dormer${selectedDormerIds.length !== 1 ? "s" : ""}`)
+            setBulkDeleteOpen(false)
             setRowSelection({})
             await fetchDormers()
         } finally {
@@ -318,6 +355,15 @@ export default function DormersPage() {
                         </Button>
                         <Button
                             size="sm"
+                            variant="destructive"
+                            disabled={isBulkUpdating}
+                            onClick={() => setBulkDeleteOpen(true)}
+                        >
+                            <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+                            Delete
+                        </Button>
+                        <Button
+                            size="sm"
                             variant="ghost"
                             disabled={isBulkUpdating}
                             onClick={() => setRowSelection({})}
@@ -376,6 +422,30 @@ export default function DormersPage() {
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete {selectedDormerIds.length} selected dormer{selectedDormerIds.length !== 1 ? "s" : ""}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone and permanently removes the selected dormer{selectedDormerIds.length !== 1 ? "s" : ""} from the database. If you want to keep their historical evaluation scores, use <b>Mark Evicted</b> instead.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isBulkUpdating}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={isBulkUpdating}
+                            onClick={(e) => {
+                                e.preventDefault()
+                                handleBulkDelete()
+                            }}
+                            className="bg-destructive text-white hover:bg-destructive/90"
+                        >
+                            {isBulkUpdating ? "Deleting..." : "Delete Permanently"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }
