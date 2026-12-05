@@ -45,13 +45,13 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarContent>
         <SidebarHeader className="py-3">
-          <div className="flex items-center gap-2.5 px-1">
+          <div className="flex items-center gap-2.5 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
             <Image
               src="/logo.png"
               alt="Dormitory Evaluation System logo"
               width={32}
               height={32}
-              className="h-8 w-8 shrink-0 rounded-md"
+              className="size-8 shrink-0 aspect-square rounded-md object-cover"
               priority
             />
             <span className="min-w-0 text-xs font-semibold leading-snug text-sidebar-foreground group-data-[collapsible=icon]:hidden">
