@@ -301,8 +301,8 @@ export function DormerCsvImport({
       <DialogContent className="!w-[92vw] !max-w-[860px] max-h-[88vh] flex flex-col p-0 gap-0 overflow-hidden">
         <div className="p-6 pb-4 border-b">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-primary flex items-center gap-2">
-              <FileSpreadsheet className="w-5 h-5" />
+            <DialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-primary" />
               Import Dormers from CSV
             </DialogTitle>
             <DialogDescription>

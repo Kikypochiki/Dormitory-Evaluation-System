@@ -10,7 +10,6 @@ import { fetchFeedbackByEvaluator, saveEvaluatorFeedback } from "@/lib/evaluator
 import { toast } from "sonner"
 import { Dormer, ExtendedPeriodCriteria } from "@/types"
 import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ui/button"
 import { Check, Edit, NotebookText, X, Search } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -670,15 +669,15 @@ export default function EvaluatorPage() {
       </main>
 
       <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) { setSelectedDormer(null); setFeedbackComment(""); } setDialogOpen(open); }}>
-        <DialogContent className="sm:max-w-lg w-[95vw] p-0 gap-0 overflow-hidden rounded-2xl">
-          <DialogHeader className="p-6 pb-4 border-b bg-muted/10">
+        <DialogContent className="sm:max-w-lg w-[95vw] max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden rounded-2xl">
+          <DialogHeader className="p-6 pb-4 border-b bg-muted/10 shrink-0">
             <DialogTitle className="text-xl flex flex-col gap-1">
               <span>Evaluation</span>
               {selectedDormer && <span className="text-base font-normal text-muted-foreground">for {selectedDormer.first_name} {selectedDormer.last_name}</span>}
             </DialogTitle>
           </DialogHeader>
 
-          <ScrollArea className="max-h-[60vh] p-6">
+          <div className="flex-1 min-h-0 overflow-y-auto p-6">
             {selectedDormer ? (
               <div className="space-y-6">
                 {extendedCriteria.map((pc) => (
@@ -769,10 +768,10 @@ export default function EvaluatorPage() {
                 <Spinner />
               </div>
             )}
-          </ScrollArea>
+          </div>
 
-          <DialogFooter className="p-6 pt-2">
-            <Button size="lg" className="w-full text-base font-semibold shadow-lg shadow-primary/20" onClick={() => handleSave()} disabled={isLoading}>
+          <DialogFooter className="p-6 pt-3 border-t bg-muted/10 shrink-0">
+            <Button size="lg" className="w-full text-base font-semibold shadow-sm" onClick={() => handleSave()} disabled={isLoading}>
               {isLoading ? <Spinner className="mr-2" /> : "Submit Evaluation"}
             </Button>
           </DialogFooter>

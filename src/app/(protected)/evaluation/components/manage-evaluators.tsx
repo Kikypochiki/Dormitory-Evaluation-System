@@ -289,11 +289,11 @@ export function ManageEvaluators({
                     {trigger}
                 </DialogTrigger>
             )}
-            <DialogContent className="!w-[80vw] !max-w-[900px] h-[80vh] flex flex-col p-0 gap-0 overflow-hidden">
-                <div className="p-6 pb-4 border-b">
+            <DialogContent className="!w-[92vw] !max-w-[900px] h-[85vh] flex flex-col p-0 gap-0 overflow-hidden">
+                <div className="p-6 pb-4 border-b shrink-0">
                     <DialogHeader>
-                        <DialogTitle className="text-2xl font-bold text-primary flex items-center gap-2">
-                            <Users className="w-6 h-6" />
+                        <DialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
+                            <Users className="w-5 h-5 text-primary" />
                             Manage Evaluators
                         </DialogTitle>
                         <DialogDescription>

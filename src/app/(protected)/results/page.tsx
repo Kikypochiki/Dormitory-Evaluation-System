@@ -303,11 +303,11 @@ export default function ResultsPage() {
         <div className="p-6 sm:p-8 lg:p-10 w-full space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-primary flex items-center gap-2">
-                        <TrendingUp className="w-8 h-8" />
+                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
+                        <TrendingUp className="w-7 h-7 text-primary" />
                         Evaluation Results
                     </h1>
-                    <p className="text-sm text-muted-foreground mt-1">View per-semester and combined full school year rankings</p>
+                    <p className="text-sm text-muted-foreground mt-0.5">View per-semester and combined full school year rankings</p>
                 </div>
             </div>
 

@@ -406,17 +406,17 @@ export function CriteriaAdd({
                     {trigger}
                 </DialogTrigger>
             )}
-            <DialogContent className="!w-[80vw] !max-w-[1000px] h-[80vh] flex flex-col p-0 gap-0 overflow-hidden">
-                <div className="p-6 pb-2 border-b">
+            <DialogContent className="!w-[92vw] !max-w-[900px] h-[85vh] flex flex-col p-0 gap-0 overflow-hidden">
+                <div className="p-6 pb-4 border-b shrink-0">
                     <DialogHeader>
-                        <DialogTitle className="text-2xl font-bold text-primary flex items-center gap-2">
+                        <DialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
                             Manage Criteria
                         </DialogTitle>
                         <DialogDescription>
                             Configure the criteria and weights for this evaluation period.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="mt-6 mb-2 space-y-2">
+                    <div className="mt-4 space-y-2">
                         <div className="flex justify-between text-sm font-medium">
                             <span>Total Weight Allocation</span>
                             <span className={prospectiveTotal === 100 ? "text-green-600" : "text-muted-foreground"}>

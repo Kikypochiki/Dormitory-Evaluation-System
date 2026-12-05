@@ -299,8 +299,8 @@ export default function EvaluationPage() {
         <div className="p-6 sm:p-8 lg:p-10 w-full space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-primary">Evaluation Sessions</h1>
-                    <p className="text-sm text-muted-foreground">Manage evaluation periods, criteria, and results</p>
+                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Evaluation Sessions</h1>
+                    <p className="text-sm text-muted-foreground mt-0.5">Manage evaluation periods, criteria, and results</p>
                 </div>
                 <EvaluationAddForm onSuccess={fetchEvaluations} trigger={
                     <Button className="w-full sm:w-auto shadow-sm">
