@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Mail, Loader2 } from "lucide-react"
+import { Mail, Loader2, MailCheck } from "lucide-react"
 import { getResultsEmail, getEvictedResultsEmail } from "@/lib/email-templates"
 import { fetchAnonymousFeedbackForDormer } from "@/lib/evaluator-feedback"
+import { getEmailSentAt, markEmailSent } from "@/lib/email-tracking"
 import { Dormer } from "@/types"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
@@ -44,7 +45,17 @@ export function SendResults({
     const [includeRemarks, setIncludeRemarks] = React.useState(false)
     const [remarksText, setRemarksText] = React.useState("")
     const [loadingRemarks, setLoadingRemarks] = React.useState(false)
+    const [sentAt, setSentAt] = React.useState<string | null>(() =>
+        getEmailSentAt("result", evaluationPeriodId, dormer.id)
+    )
     const supabase = React.useMemo(() => createClient(), [])
+
+    React.useEffect(() => {
+        const refresh = () => setSentAt(getEmailSentAt("result", evaluationPeriodId, dormer.id))
+        refresh()
+        window.addEventListener("email-tracking-updated", refresh)
+        return () => window.removeEventListener("email-tracking-updated", refresh)
+    }, [evaluationPeriodId, dormer.id])
 
     React.useEffect(() => {
         if (!dialogOpen) return
@@ -184,6 +195,8 @@ export function SendResults({
                 throw new Error("Failed to send email");
             }
 
+            const ts = markEmailSent("result", evaluationPeriodId, dormer.id)
+            setSentAt(ts)
             toast.success(`Results sent to ${dormer.email}`)
             setDialogOpen(false)
         } catch (error) {
@@ -199,13 +212,21 @@ export function SendResults({
             <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
+                className={`h-8 w-8 transition-colors ${
+                    sentAt ? "text-emerald-600 hover:text-emerald-700" : "text-muted-foreground hover:text-primary"
+                }`}
                 onClick={() => setDialogOpen(true)}
                 disabled={sending}
-                title={`Send results to ${dormer.email}`}
+                title={
+                    sentAt
+                        ? `Already sent to ${dormer.email} (${new Date(sentAt).toLocaleString()}) — click to resend`
+                        : `Send results to ${dormer.email}`
+                }
             >
                 {sending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
+                ) : sentAt ? (
+                    <MailCheck className="w-4 h-4" />
                 ) : (
                     <Mail className="w-4 h-4" />
                 )}

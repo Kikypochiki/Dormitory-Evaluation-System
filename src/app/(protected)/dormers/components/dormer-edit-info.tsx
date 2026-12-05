@@ -30,7 +30,12 @@ export function DormerEditInfo({ onSuccess, dormer, open, onOpenChange }: { onSu
     async function onSubmit(data: Dormer) {
         const { error } = await supabase
             .from("dormers")
-            .update(data)
+            .update({
+                first_name: data.first_name,
+                last_name: data.last_name,
+                email: data.email,
+                room: data.room,
+            })
             .eq("id", data.id)
             .select()
             .single()
@@ -78,7 +83,7 @@ export function DormerEditInfo({ onSuccess, dormer, open, onOpenChange }: { onSu
                     <Field>
                         <FieldLabel>
                             <FieldTitle>Email</FieldTitle>
-                            <FieldDescription>The dormer&apos;`s email address.</FieldDescription>
+                            <FieldDescription>The dormer&apos;s email address.</FieldDescription>
                         </FieldLabel>
                         <FieldContent>
                             <Input type="email" placeholder="Email" {...register("email", { required: "Email is required" })} />
@@ -96,17 +101,6 @@ export function DormerEditInfo({ onSuccess, dormer, open, onOpenChange }: { onSu
                         </FieldContent>
                         <FieldSeparator />
                         <FieldError>{errors.room?.message}</FieldError>
-                    </Field>
-                    <Field>
-                        <FieldLabel>
-                            <FieldTitle>Course & Year Level</FieldTitle>
-                            <FieldDescription>The dormer&apos;s course and year level.</FieldDescription>
-                        </FieldLabel>
-                        <FieldContent>
-                            <Input placeholder="Course & Year Level" {...register("course_year", { required: "Course & Year Level is required" })} />
-                        </FieldContent>
-                        <FieldSeparator />
-                        <FieldError>{errors.course_year?.message}</FieldError>
                     </Field>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" type="button" disabled={isSubmitting} onClick={() => onOpenChange?.(false)}>

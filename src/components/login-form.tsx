@@ -72,7 +72,14 @@ export function LoginForm({
       toast.error("Login failed: " + error.message);
     } else {
       toast.success("Login successful!");
-      setTimeout(() => router.push("/dashboard"), 200);
+      const redirectedFrom = searchParams.get("redirectedFrom");
+      const safeDestination =
+        redirectedFrom &&
+        redirectedFrom.startsWith("/") &&
+        !redirectedFrom.startsWith("//")
+          ? redirectedFrom
+          : "/dashboard";
+      setTimeout(() => router.push(safeDestination), 200);
     }
   }
 

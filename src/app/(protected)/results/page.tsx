@@ -6,9 +6,10 @@ import { storeResultsPerDormer } from '@/lib/store-results'
 import { computeRankMap, getEvictionStatus } from '@/lib/ranking'
 import { getSessionEvictedCount } from '@/lib/evicted-count'
 import { updateDormerStatus } from '@/lib/dormer-status'
+import { downloadResultsCsv, printResultsReport } from '@/lib/export-results'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Trophy, Medal, Award, TrendingUp, Filter, Eye, RefreshCw, AlertTriangle, UserMinus } from "lucide-react"
+import { Trophy, Medal, Award, TrendingUp, Filter, Eye, RefreshCw, AlertTriangle, UserMinus, Download, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
@@ -250,6 +251,54 @@ export default function ResultsPage() {
         return <Badge variant="outline">#{rank}</Badge>
     }
 
+    const handleExportCsv = () => {
+        if (!selectedPeriod || filteredAndSortedResults.length === 0) return
+        const headers = ["Rank", "First Name", "Last Name", "Room", "Email", "Total Score", "Status"]
+        const rows = filteredAndSortedResults.map((r) => {
+            const d = getDormerInfo(r.target_dormer_id)
+            const rank = getActualRank(r.id)
+            const { isEvicted, isTiedAtCutoff } = getEvictionStatus(r.id, results, evictedCount)
+            const status = isEvicted ? "Evicted" : isTiedAtCutoff ? "Tie at Cutoff" : "Retained"
+            return [
+                rank,
+                d?.first_name ?? "Unknown",
+                d?.last_name ?? "",
+                d?.room ?? "N/A",
+                d?.email ?? "",
+                r.total_weighted_score.toFixed(2),
+                status,
+            ]
+        })
+        const safeName = selectedPeriod.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+        downloadResultsCsv(`results-${safeName}.csv`, headers, rows)
+        toast.success("Exported results to CSV")
+    }
+
+    const handlePrintReport = () => {
+        if (!selectedPeriod || filteredAndSortedResults.length === 0) return
+        const headers = ["Rank", "Dormer Name", "Room", "Total Score", "Status"]
+        const rows = filteredAndSortedResults.map((r) => {
+            const d = getDormerInfo(r.target_dormer_id)
+            const rank = getActualRank(r.id)
+            const { isEvicted, isTiedAtCutoff } = getEvictionStatus(r.id, results, evictedCount)
+            const status = isEvicted ? "Evicted" : isTiedAtCutoff ? "Tie at Cutoff" : "Retained"
+            return [
+                `#${rank}`,
+                d ? `${d.first_name} ${d.last_name}` : "Unknown Dormer",
+                d?.room ?? "N/A",
+                r.total_weighted_score.toFixed(2),
+                status,
+            ]
+        })
+        const ok = printResultsReport({
+            title: `Evaluation Results — ${selectedPeriod.title}`,
+            subtitle: `${filteredAndSortedResults.length} Dormers${evictedCount > 0 ? ` · Evicted Cutoff: ${evictedCount}` : ""}`,
+            headers,
+            rows,
+        })
+        if (!ok) toast.error("Please allow pop-ups to print the report.")
+    }
+
     return (
         <div className="p-6 sm:p-8 lg:p-10 w-full space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -291,14 +340,24 @@ export default function ResultsPage() {
                                 </Button>
                             )}
                             {filteredAndSortedResults.length > 0 && (
-                                <BatchSendResults
-                                    evaluationPeriodId={selectedPeriodId}
-                                    results={filteredAndSortedResults}
-                                    allResults={results}
-                                    dormers={dormers}
-                                    getRank={getActualRank}
-                                    evictedCount={evictedCount}
-                                />
+                                <>
+                                    <Button variant="outline" size="sm" onClick={handleExportCsv}>
+                                        <Download className="w-4 h-4 mr-2" />
+                                        Export CSV
+                                    </Button>
+                                    <Button variant="outline" size="sm" onClick={handlePrintReport}>
+                                        <Printer className="w-4 h-4 mr-2" />
+                                        Print / PDF
+                                    </Button>
+                                    <BatchSendResults
+                                        evaluationPeriodId={selectedPeriodId}
+                                        results={filteredAndSortedResults}
+                                        allResults={results}
+                                        dormers={dormers}
+                                        getRank={getActualRank}
+                                        evictedCount={evictedCount}
+                                    />
+                                </>
                             )}
                         </div>
                     )}

@@ -106,6 +106,46 @@ export default function EvaluationPage() {
     ) => {
         setUpdatingStatusId(evaluationId)
         try {
+            // Pre-launch readiness check before activating an evaluation session
+            if (newStatus === "active") {
+                const [criteriaRes, evaluatorsRes] = await Promise.all([
+                    supabase
+                        .from("period_criteria")
+                        .select("weight")
+                        .eq("evaluation_period_id", evaluationId),
+                    supabase
+                        .from("period_evaluators")
+                        .select("id")
+                        .eq("evaluation_period_id", evaluationId),
+                ])
+
+                if (criteriaRes.error || evaluatorsRes.error) {
+                    console.error("Readiness check failed:", criteriaRes.error ?? evaluatorsRes.error)
+                    toast.error("Could not verify session readiness. Please try again.")
+                    return
+                }
+
+                const totalWeight = Number(
+                    (criteriaRes.data ?? [])
+                        .reduce((sum, c: { weight: number }) => sum + (Number(c.weight) || 0), 0)
+                        .toFixed(2)
+                )
+                const evaluatorCount = (evaluatorsRes.data ?? []).length
+
+                const issues: string[] = []
+                if (Math.abs(totalWeight - 100) >= 0.01) {
+                    issues.push(`criteria weights total ${totalWeight}% (must be 100%)`)
+                }
+                if (evaluatorCount === 0) {
+                    issues.push("at least 1 evaluator must be assigned")
+                }
+
+                if (issues.length > 0) {
+                    toast.error(`Cannot activate session: ${issues.join(" and ")}.`)
+                    return
+                }
+            }
+
             const { error } = await supabase
                 .from("evaluation_period")
                 .update({ status: newStatus })

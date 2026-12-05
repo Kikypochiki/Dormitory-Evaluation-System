@@ -43,7 +43,6 @@ interface PreviewRow {
   last_name: string
   email: string
   room: string
-  course_year: string
   status: "ready" | "duplicate_db" | "duplicate_csv" | "invalid"
   reason?: string
 }
@@ -68,7 +67,6 @@ export function DormerCsvImport({
     fullNameCol: "",
     emailCol: "",
     roomCol: "",
-    courseYearCol: "",
   })
   const [isImporting, setIsImporting] = React.useState(false)
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
@@ -144,7 +142,6 @@ export function DormerCsvImport({
 
       const email = getCell(row, mapping.emailCol)
       const room = getCell(row, mapping.roomCol)
-      const course_year = getCell(row, mapping.courseYearCol)
 
       const normalizedEmail = email.toLowerCase()
 
@@ -155,7 +152,6 @@ export function DormerCsvImport({
           last_name,
           email,
           room,
-          course_year,
           status: "invalid",
           reason: "Missing name or email",
         }
@@ -168,7 +164,6 @@ export function DormerCsvImport({
           last_name,
           email,
           room,
-          course_year,
           status: "invalid",
           reason: "Invalid email format",
         }
@@ -181,7 +176,6 @@ export function DormerCsvImport({
           last_name,
           email,
           room,
-          course_year,
           status: "duplicate_db",
           reason: "Already exists",
         }
@@ -194,7 +188,6 @@ export function DormerCsvImport({
           last_name,
           email,
           room,
-          course_year,
           status: "duplicate_csv",
           reason: "Duplicate in CSV",
         }
@@ -208,7 +201,6 @@ export function DormerCsvImport({
         last_name,
         email,
         room,
-        course_year,
         status: "ready",
       }
     })
@@ -229,7 +221,6 @@ export function DormerCsvImport({
         mapping.nameMode === "full" ? mapping.fullNameCol : "",
         mapping.emailCol,
         mapping.roomCol,
-        mapping.courseYearCol,
       ].filter(Boolean)
     )
     return Math.max(0, parsed.headers.length - usedCols.size)
@@ -248,7 +239,6 @@ export function DormerCsvImport({
         last_name: r.last_name,
         email: r.email,
         room: r.room,
-        course_year: r.course_year,
       }))
 
       const { error } = await supabase.from("dormers").insert(payload)
@@ -431,11 +421,6 @@ export function DormerCsvImport({
                     mapping.roomCol,
                     (v) => setMapping((p) => ({ ...p, roomCol: v }))
                   )}
-                  {renderColumnSelect(
-                    "Course & Year",
-                    mapping.courseYearCol,
-                    (v) => setMapping((p) => ({ ...p, courseYearCol: v }))
-                  )}
                 </div>
               </div>
 
@@ -468,7 +453,6 @@ export function DormerCsvImport({
                           <th className="p-2 font-medium">Last Name</th>
                           <th className="p-2 font-medium">Email</th>
                           <th className="p-2 font-medium">Room</th>
-                          <th className="p-2 font-medium">Course & Year</th>
                           <th className="p-2 font-medium">Status</th>
                         </tr>
                       </thead>
@@ -483,7 +467,6 @@ export function DormerCsvImport({
                             <td className="p-2">{row.last_name || "—"}</td>
                             <td className="p-2 max-w-[180px] truncate">{row.email || "—"}</td>
                             <td className="p-2">{row.room || "—"}</td>
-                            <td className="p-2">{row.course_year || "—"}</td>
                             <td className="p-2">
                               {row.status === "ready" ? (
                                 <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 border-emerald-200 text-[10px]">

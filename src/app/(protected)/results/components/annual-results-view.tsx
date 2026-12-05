@@ -7,6 +7,7 @@ import { computeRankMap, getEvictionStatus } from "@/lib/ranking"
 import { getSchoolYearEvictedCount, saveSchoolYearEvictedCount } from "@/lib/evicted-count"
 import { isDormerActive, updateDormerStatus } from "@/lib/dormer-status"
 import { getAnnualResultsEmail } from "@/lib/email-templates"
+import { downloadResultsCsv, printResultsReport } from "@/lib/export-results"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -33,7 +34,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Trophy, Medal, Award, Filter, AlertTriangle, Mail, Send, Loader2, UserMinus, SlidersHorizontal } from "lucide-react"
+import { Trophy, Medal, Award, Filter, AlertTriangle, Mail, Send, Loader2, UserMinus, SlidersHorizontal, Download, Printer } from "lucide-react"
 import { toast } from "sonner"
 
 interface AnnualRow {
@@ -372,6 +373,56 @@ export function AnnualResultsView({
         return null
     }
 
+    const handleExportCsv = () => {
+        if (!selectedSchoolYear || filteredRows.length === 0) return
+        const headers = ["Rank", "First Name", "Last Name", "Room", "1st Sem", "2nd Sem", "Combined Score", "Status"]
+        const rows = filteredRows.map((row) => {
+            const d = dormers.find((x) => x.id === row.target_dormer_id)
+            const rank = rankMap.get(row.id) ?? 0
+            const { isEvicted, isTiedAtCutoff } = getEvictionStatus(row.id, annualRows, evictedCount)
+            const status = isEvicted ? "Evicted" : isTiedAtCutoff ? "Tie at Cutoff" : "Retained"
+            return [
+                rank,
+                d?.first_name ?? "Unknown",
+                d?.last_name ?? "",
+                d?.room ?? "N/A",
+                row.sem1Score !== null ? row.sem1Score.toFixed(2) : "N/A",
+                row.sem2Score !== null ? row.sem2Score.toFixed(2) : "N/A",
+                row.total_weighted_score.toFixed(2),
+                status,
+            ]
+        })
+        downloadResultsCsv(`annual-results-${selectedSchoolYear.year}.csv`, headers, rows)
+        toast.success("Exported annual results to CSV")
+    }
+
+    const handlePrintReport = () => {
+        if (!selectedSchoolYear || filteredRows.length === 0) return
+        const headers = ["Rank", "Dormer Name", "Room", "1st Sem", "2nd Sem", "Combined", "Status"]
+        const rows = filteredRows.map((row) => {
+            const d = dormers.find((x) => x.id === row.target_dormer_id)
+            const rank = rankMap.get(row.id) ?? 0
+            const { isEvicted, isTiedAtCutoff } = getEvictionStatus(row.id, annualRows, evictedCount)
+            const status = isEvicted ? "Evicted" : isTiedAtCutoff ? "Tie at Cutoff" : "Retained"
+            return [
+                `#${rank}`,
+                d ? `${d.first_name} ${d.last_name}` : "Unknown Dormer",
+                d?.room ?? "N/A",
+                row.sem1Score !== null ? row.sem1Score.toFixed(2) : "—",
+                row.sem2Score !== null ? row.sem2Score.toFixed(2) : "—",
+                row.total_weighted_score.toFixed(2),
+                status,
+            ]
+        })
+        const ok = printResultsReport({
+            title: `Combined Annual Evaluation Results — AY ${selectedSchoolYear.year}`,
+            subtitle: `${filteredRows.length} Active Dormers${evictedCount > 0 ? ` · Evicted Cutoff: ${evictedCount}` : ""}`,
+            headers,
+            rows,
+        })
+        if (!ok) toast.error("Please allow pop-ups to print the report.")
+    }
+
     return (
         <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -445,21 +496,31 @@ export function AnnualResultsView({
                             </Button>
                         )}
                         {filteredRows.length > 0 && (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setConfirmBatchOpen(true)}
-                                disabled={isBatchSending}
-                            >
-                                {isBatchSending ? (
-                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                ) : (
-                                    <Send className="w-4 h-4 mr-2" />
-                                )}
-                                {isBatchSending
-                                    ? `Sending ${batchProgress.current}/${batchProgress.total}`
-                                    : "Send Annual to All"}
-                            </Button>
+                            <>
+                                <Button variant="outline" size="sm" onClick={handleExportCsv}>
+                                    <Download className="w-4 h-4 mr-2" />
+                                    Export CSV
+                                </Button>
+                                <Button variant="outline" size="sm" onClick={handlePrintReport}>
+                                    <Printer className="w-4 h-4 mr-2" />
+                                    Print / PDF
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setConfirmBatchOpen(true)}
+                                    disabled={isBatchSending}
+                                >
+                                    {isBatchSending ? (
+                                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                    ) : (
+                                        <Send className="w-4 h-4 mr-2" />
+                                    )}
+                                    {isBatchSending
+                                        ? `Sending ${batchProgress.current}/${batchProgress.total}`
+                                        : "Send Annual to All"}
+                                </Button>
+                            </>
                         )}
                     </div>
                 )}

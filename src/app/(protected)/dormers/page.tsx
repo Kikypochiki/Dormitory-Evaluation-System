@@ -9,9 +9,20 @@ import { createClient } from "@/lib/supabase/client"
 import { columns } from "./columns";
 import { DormerAddForm } from "./components/dormer-add-form";
 import { DormerCsvImport } from "./components/dormer-csv-import";
-import { Upload } from "lucide-react";
+import { Upload, DoorOpen, UserMinus, UserCheck, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getDormerStatus } from "@/lib/dormer-status";
+import { getDormerStatus, updateDormerStatus } from "@/lib/dormer-status";
+import type { RowSelectionState } from "@tanstack/react-table";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
 
 export default function DormersPage() {
     const supabase = React.useMemo(() => createClient(), [])
@@ -21,6 +32,62 @@ export default function DormersPage() {
     const [statusFilter, setStatusFilter] = React.useState<"active" | "archived" | "all">("active")
     const [searchTerm, setSearchTerm] = React.useState("")
     const [debouncedSearch, setDebouncedSearch] = React.useState("")
+    const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
+    const [bulkRoomOpen, setBulkRoomOpen] = React.useState(false)
+    const [bulkRoomValue, setBulkRoomValue] = React.useState("")
+    const [isBulkUpdating, setIsBulkUpdating] = React.useState(false)
+
+    const selectedDormerIds = React.useMemo(
+        () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
+        [rowSelection]
+    )
+
+    const handleBulkStatus = async (status: "active" | "evicted") => {
+        if (selectedDormerIds.length === 0) return
+        setIsBulkUpdating(true)
+        try {
+            const { savedToDb, missingColumn } = await updateDormerStatus(selectedDormerIds, status)
+            if (savedToDb) {
+                toast.success(`Updated ${selectedDormerIds.length} dormer(s) to ${status}`)
+            } else if (missingColumn) {
+                toast.success(`Updated ${selectedDormerIds.length} dormer(s) to ${status} (saved locally)`)
+            } else {
+                toast.error("Failed to update dormer status")
+                return
+            }
+            setRowSelection({})
+            await fetchDormers()
+        } finally {
+            setIsBulkUpdating(false)
+        }
+    }
+
+    const handleBulkRoomMove = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (selectedDormerIds.length === 0 || !bulkRoomValue.trim()) {
+            toast.error("Please enter a target room number.")
+            return
+        }
+        setIsBulkUpdating(true)
+        try {
+            const { error } = await supabase
+                .from("dormers")
+                .update({ room: bulkRoomValue.trim() })
+                .in("id", selectedDormerIds)
+            if (error) {
+                console.error("Bulk room update error:", error)
+                toast.error("Failed to reassign rooms")
+                return
+            }
+            toast.success(`Moved ${selectedDormerIds.length} dormer(s) to Room ${bulkRoomValue.trim()}`)
+            setBulkRoomOpen(false)
+            setBulkRoomValue("")
+            setRowSelection({})
+            await fetchDormers()
+        } finally {
+            setIsBulkUpdating(false)
+        }
+    }
 
     const rooms = React.useMemo(() => {
         return Array.from(
@@ -216,6 +283,52 @@ export default function DormersPage() {
                     } />
                 </div>
             </div>
+            {selectedDormerIds.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-2.5 shadow-2xs">
+                    <span className="text-sm font-medium">
+                        {selectedDormerIds.length} dormer{selectedDormerIds.length !== 1 ? "s" : ""} selected
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={isBulkUpdating}
+                            onClick={() => setBulkRoomOpen(true)}
+                        >
+                            <DoorOpen className="h-3.5 w-3.5 mr-1.5" />
+                            Move Room
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={isBulkUpdating}
+                            onClick={() => handleBulkStatus("evicted")}
+                        >
+                            <UserMinus className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
+                            Mark Evicted
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={isBulkUpdating}
+                            onClick={() => handleBulkStatus("active")}
+                        >
+                            <UserCheck className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />
+                            Restore Active
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={isBulkUpdating}
+                            onClick={() => setRowSelection({})}
+                        >
+                            <X className="h-3.5 w-3.5 mr-1" />
+                            Clear
+                        </Button>
+                    </div>
+                </div>
+            )}
+
             <div className="w-full">
                 <div className="flex items-center justify-between mb-2">
                     <div className="text-sm text-muted-foreground">{finalDormers.length} dormers</div>
@@ -225,8 +338,44 @@ export default function DormersPage() {
                         </Button>
                     </div>
                 </div>
-                <DataTable columns={columns} data={finalDormers} />
+                <DataTable
+                    columns={columns}
+                    data={finalDormers}
+                    rowSelection={rowSelection}
+                    onRowSelectionChange={setRowSelection}
+                    getRowId={(row) => row.id}
+                />
             </div>
+
+            <Dialog open={bulkRoomOpen} onOpenChange={setBulkRoomOpen}>
+                <DialogContent className="sm:max-w-[380px]">
+                    <form onSubmit={handleBulkRoomMove}>
+                        <DialogHeader>
+                            <DialogTitle>Move Selected Dormers</DialogTitle>
+                            <DialogDescription>
+                                Reassign {selectedDormerIds.length} selected dormer{selectedDormerIds.length !== 1 ? "s" : ""} to a new room.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="py-4 space-y-2">
+                            <Label htmlFor="bulk-room-input">New Room Number</Label>
+                            <Input
+                                id="bulk-room-input"
+                                placeholder="e.g., 204"
+                                value={bulkRoomValue}
+                                onChange={(e) => setBulkRoomValue(e.target.value)}
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setBulkRoomOpen(false)} disabled={isBulkUpdating}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={isBulkUpdating}>
+                                {isBulkUpdating ? "Moving..." : "Move Room"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

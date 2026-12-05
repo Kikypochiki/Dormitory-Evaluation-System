@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Loader2, Send } from "lucide-react"
 import { getResultsEmail, getEvictedResultsEmail } from "@/lib/email-templates"
 import { fetchAnonymousFeedbackForDormer } from "@/lib/evaluator-feedback"
+import { getSentIdsForScope, markEmailSent } from "@/lib/email-tracking"
 import { getEvictionStatus } from "@/lib/ranking"
 import { Dormer, Results } from "@/types"
 import { createClient } from "@/lib/supabase/client"
@@ -43,12 +44,41 @@ export function BatchSendResults({
     const [subject, setSubject] = React.useState("Dormitory Evaluation Results")
     const [adminNote, setAdminNote] = React.useState("")
     const [includeRemarks, setIncludeRemarks] = React.useState(false)
+    const [skipAlreadySent, setSkipAlreadySent] = React.useState(true)
+    const [sentIds, setSentIds] = React.useState<Set<string>>(() =>
+        getSentIdsForScope("result", evaluationPeriodId)
+    )
     const supabase = React.useMemo(() => createClient(), [])
     const [progress, setProgress] = React.useState({ current: 0, total: 0, success: 0, failed: 0 })
 
+    React.useEffect(() => {
+        const refresh = () => setSentIds(getSentIdsForScope("result", evaluationPeriodId))
+        refresh()
+        window.addEventListener("email-tracking-updated", refresh)
+        return () => window.removeEventListener("email-tracking-updated", refresh)
+    }, [evaluationPeriodId])
+
+    const alreadySentCount = React.useMemo(
+        () => results.filter((r) => sentIds.has(r.target_dormer_id)).length,
+        [results, sentIds]
+    )
+
+    const targetResults = React.useMemo(
+        () =>
+            skipAlreadySent
+                ? results.filter((r) => !sentIds.has(r.target_dormer_id))
+                : results,
+        [results, sentIds, skipAlreadySent]
+    )
+
     const handleBatchSend = async () => {
+        if (targetResults.length === 0) {
+            toast.info("All listed dormers have already been emailed.")
+            setDialogOpen(false)
+            return
+        }
         setSending(true)
-        setProgress({ current: 0, total: results.length, success: 0, failed: 0 })
+        setProgress({ current: 0, total: targetResults.length, success: 0, failed: 0 })
 
         let successCount = 0
         let failCount = 0
@@ -75,7 +105,7 @@ export function BatchSendResults({
         const schoolYear = (Array.isArray(rawSchoolYear) ? rawSchoolYear[0]?.year : rawSchoolYear?.year) || "Unknown Year"
         const semester = periodData.semester || "Unknown Semester"
 
-        for (const result of results) {
+        for (const result of targetResults) {
             setProgress(prev => ({ ...prev, current: prev.current + 1 }))
 
             const dormer = dormers.find(d => d.id === result.target_dormer_id)
@@ -166,6 +196,7 @@ export function BatchSendResults({
                 if (!response.ok) {
                     failCount++;
                 } else {
+                    markEmailSent("result", evaluationPeriodId, dormer.id)
                     successCount++;
                 }
             } catch (err) {
@@ -202,7 +233,8 @@ export function BatchSendResults({
                     <DialogHeader className="p-6 pb-4 border-b shrink-0">
                         <DialogTitle>Batch Send Evaluation Results</DialogTitle>
                         <DialogDescription>
-                            Customize the email before sending to <b>{results.length}</b> dormer{results.length !== 1 ? "s" : ""}.
+                            Customize the email before sending to <b>{targetResults.length}</b> dormer{targetResults.length !== 1 ? "s" : ""}
+                            {alreadySentCount > 0 ? ` (${alreadySentCount} already emailed)` : ""}.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -230,6 +262,26 @@ export function BatchSendResults({
                                 className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
                         </div>
+
+                        {alreadySentCount > 0 && (
+                            <div className="flex items-start gap-2 pt-2 border-t">
+                                <Checkbox
+                                    id="batch-skip-sent"
+                                    checked={skipAlreadySent}
+                                    onCheckedChange={(checked) => setSkipAlreadySent(Boolean(checked))}
+                                    disabled={sending}
+                                    className="mt-0.5"
+                                />
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="batch-skip-sent" className="text-sm font-medium cursor-pointer">
+                                        Skip {alreadySentCount} dormer{alreadySentCount !== 1 ? "s" : ""} already emailed
+                                    </Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Prevents double-emailing when retrying failed deliveries.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
 
                         <div className="flex items-start gap-2 pt-2 border-t">
                             <Checkbox

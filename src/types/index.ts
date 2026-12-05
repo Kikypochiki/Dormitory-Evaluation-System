@@ -6,7 +6,7 @@ export type Dormer = {
     last_name: string;
     email: string;
     room: string;
-    course_year: string;
+    course_year?: string;
     status?: DormerStatus;
 }
 export type EvaluationPeriod = {

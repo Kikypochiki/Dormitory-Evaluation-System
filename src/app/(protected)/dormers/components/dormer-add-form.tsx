@@ -30,7 +30,6 @@ export function DormerAddForm({ trigger, onSuccess }: { trigger: React.ReactNode
             last_name: "",
             email: "",
             room: "",
-            course_year: "",
         }
     })
 
@@ -116,20 +115,6 @@ export function DormerAddForm({ trigger, onSuccess }: { trigger: React.ReactNode
                                 type="email"
                                 placeholder="juan@example.com"
                                 {...form.register("email", { required: true })}
-                                className="w-full rounded-md border border-input bg-transparent px-3 py-2 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            />
-                        </FieldContent>
-                        <FieldError />
-                        <FieldLabel>
-                            <FieldTitle>Course and Year Level</FieldTitle>
-                            <FieldDescription>Enter the course and year level of the dormer.</FieldDescription>
-                            <FieldError />
-                        </FieldLabel>
-                        <FieldContent>
-                            <Input
-                                type="text"
-                                placeholder="BSCS 3rd Year"
-                                {...form.register("course_year", { required: true })}
                                 className="w-full rounded-md border border-input bg-transparent px-3 py-2 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                             />
                         </FieldContent>

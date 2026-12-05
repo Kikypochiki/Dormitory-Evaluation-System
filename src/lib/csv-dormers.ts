@@ -12,7 +12,6 @@ export interface DormerColumnMapping {
   fullNameCol: string;
   emailCol: string;
   roomCol: string;
-  courseYearCol: string;
 }
 
 const NAME_SUFFIXES = new Set(["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"]);
@@ -213,14 +212,6 @@ export function autoDetectMapping(headers: string[]): DormerColumnMapping {
     "roomno",
     "roomnum",
   ]);
-  const courseYearCol = findHeader(headers, [
-    "courseyear",
-    "courseandyear",
-    "programyear",
-    "course",
-    "program",
-    "yearlevel",
-  ]);
 
   const nameMode: NameColumnMode =
     firstNameCol && lastNameCol ? "separate" : fullNameCol ? "full" : "separate";
@@ -232,14 +223,13 @@ export function autoDetectMapping(headers: string[]): DormerColumnMapping {
     fullNameCol,
     emailCol,
     roomCol,
-    courseYearCol,
   };
 }
 
 export function getSampleDormersCsv(): string {
   return [
-    "First Name,Last Name,Email,Room,Course & Year",
-    "Juan,Dela Cruz,juan.delacruz@example.com,101,BSCS 3",
-    "Maria,Santos,maria.santos@example.com,102,BSIT 2",
+    "First Name,Last Name,Email,Room",
+    "Juan,Dela Cruz,juan.delacruz@example.com,101",
+    "Maria,Santos,maria.santos@example.com,102",
   ].join("\n");
 }

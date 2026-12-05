@@ -7,6 +7,7 @@ import { ArrowUpDown, MoreHorizontal, Edit, Delete, UserMinus, UserCheck } from 
 import React from "react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel} from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 import { DormerEditInfo } from "./components/dormer-edit-info"
 import { DormerDelete } from "./components/dormer-delete"
 import { getDormerStatus, updateDormerStatus } from "@/lib/dormer-status"
@@ -70,6 +71,28 @@ const ActionsCell: React.FC<{ dormer: Dormer }> = ({ dormer }) => {
 }
 
 export const columns: ColumnDef<Dormer>[] = [
+  {
+    id: "select",
+    header: ({ table }) => (
+      <Checkbox
+        checked={
+          table.getIsAllPageRowsSelected() ||
+          (table.getIsSomePageRowsSelected() && "indeterminate")
+        }
+        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+        aria-label="Select all"
+      />
+    ),
+    cell: ({ row }) => (
+      <Checkbox
+        checked={row.getIsSelected()}
+        onCheckedChange={(value) => row.toggleSelected(!!value)}
+        aria-label="Select row"
+      />
+    ),
+    enableSorting: false,
+    enableHiding: false,
+  },
   {
     accessorKey: "first_name",
     header: ({ column }) => {
