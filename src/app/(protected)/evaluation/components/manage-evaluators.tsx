@@ -29,7 +29,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getEvaluatorInvitationEmail } from "@/lib/email-templates"
-import { isDormerActive } from "@/lib/dormer-status"
+import { canDormerEvaluate, isDormerExempt } from "@/lib/dormer-status"
 
 export function ManageEvaluators({
     evaluationId,
@@ -203,7 +203,7 @@ export function ManageEvaluators({
                 console.error('Error fetching all dormers', error)
                 setAllDormers([])
             } else {
-                setAllDormers((data as Dormer[]).filter(isDormerActive))
+                setAllDormers((data as Dormer[]).filter(canDormerEvaluate))
             }
             setIsLoadingDormers(false)
         }
@@ -404,8 +404,13 @@ export function ManageEvaluators({
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <div className="font-medium text-foreground">
-                                                                    {dormer.first_name} {dormer.last_name}
+                                                                <div className="font-medium text-foreground flex items-center gap-2 flex-wrap">
+                                                                    <span>{dormer.first_name} {dormer.last_name}</span>
+                                                                    {isDormerExempt(dormer) && (
+                                                                        <Badge variant="outline" className="bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800 text-[10px] px-1.5 py-0">
+                                                                            Evaluator Only
+                                                                        </Badge>
+                                                                    )}
                                                                 </div>
                                                                 <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                                                                     <span>{dormer.email}</span>
@@ -543,8 +548,13 @@ export function ManageEvaluators({
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <div className="font-medium text-foreground">
-                                                                    {d.first_name} {d.last_name}
+                                                                <div className="font-medium text-foreground flex items-center gap-2 flex-wrap">
+                                                                    <span>{d.first_name} {d.last_name}</span>
+                                                                    {isDormerExempt(d) && (
+                                                                        <Badge variant="outline" className="bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800 text-[10px] px-1.5 py-0">
+                                                                            Evaluator Only
+                                                                        </Badge>
+                                                                    )}
                                                                 </div>
                                                                 <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                                                                     <span>{d.email}</span>

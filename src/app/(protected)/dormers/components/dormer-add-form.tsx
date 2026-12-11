@@ -15,14 +15,20 @@ import {
   FieldSeparator,
   FieldTitle,
 } from "@/components/ui/field"
+import React from "react"
 import { Button } from "@/components/ui/button"
-import {Dormer} from "@/types"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dormer } from "@/types"
 import { createClient } from "@/lib/supabase/client"
+import { updateDormerStatus } from "@/lib/dormer-status"
 import { useForm } from "react-hook-form"
-import {Input} from "@/components/ui/input"
-import {toast} from "sonner"
+import { Input } from "@/components/ui/input"
+import { toast } from "sonner"
+
 export function DormerAddForm({ trigger, onSuccess }: { trigger: React.ReactNode, onSuccess?: () => void }) {
     const supabase = createClient()
+    const [open, setOpen] = React.useState(false)
+    const [roleType, setRoleType] = React.useState<"active" | "exempt">("active")
 
     const form = useForm<Omit<Dormer, "id">>({
         defaultValues: {
@@ -35,22 +41,44 @@ export function DormerAddForm({ trigger, onSuccess }: { trigger: React.ReactNode
 
     const handleSubmit = async (data: Omit<Dormer, "id">) => {
         try {
-            const { data: inserted, error } = await supabase.from("dormers").insert([data]).select()
-            console.log("Insert result:", { inserted, error })
-            if (error) {
+            const payload = {
+                first_name: data.first_name.trim(),
+                last_name: data.last_name.trim(),
+                email: data.email.trim(),
+                room: data.room.trim() || (roleType === "exempt" ? "Staff" : ""),
+            }
+            if (!payload.room) {
+                toast.error("Room is required for active dormers.")
+                return
+            }
+
+            const { data: inserted, error } = await supabase.from("dormers").insert([payload]).select()
+            if (error || !inserted || inserted.length === 0) {
                 console.error("Error adding dormer:", error)
                 toast.error("Failed to add dormer. Please try again.")
-            } else {
-                toast.success("Dormer added successfully!")
-                form.reset()
-                onSuccess?.()
+                return
             }
+
+            if (roleType === "exempt") {
+                await updateDormerStatus([inserted[0].id], "exempt")
+            }
+
+            toast.success(
+                roleType === "exempt"
+                    ? "Exempt evaluator added successfully!"
+                    : "Dormer added successfully!"
+            )
+            form.reset()
+            setRoleType("active")
+            setOpen(false)
+            onSuccess?.()
         } catch (error) {
             console.error("Unexpected error adding dormer:", error)
+            toast.error("An unexpected error occurred.")
         }
     }
     return (
-        <Dialog>
+        <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 {trigger}
             </DialogTrigger>
@@ -92,15 +120,34 @@ export function DormerAddForm({ trigger, onSuccess }: { trigger: React.ReactNode
                         </FieldContent>
                         <FieldError />
                         <FieldLabel>
-                            <FieldTitle>Room</FieldTitle>
-                            <FieldDescription>Enter the room number of the dormer.</FieldDescription>
+                            <FieldTitle>Role / Evaluation Status</FieldTitle>
+                            <FieldDescription>Choose whether this person is evaluated as a resident or only acts as an evaluator.</FieldDescription>
+                        </FieldLabel>
+                        <FieldContent>
+                            <Select value={roleType} onValueChange={(v) => setRoleType(v as "active" | "exempt")}>
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Select role" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="active">Active Resident (Evaluated &amp; Can Evaluate)</SelectItem>
+                                    <SelectItem value="exempt">Exempt — Evaluator Only (Adviser / SA / Officer)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </FieldContent>
+                        <FieldLabel>
+                            <FieldTitle>Room {roleType === "exempt" ? "(Optional)" : ""}</FieldTitle>
+                            <FieldDescription>
+                                {roleType === "exempt"
+                                    ? "Enter room or office label (defaults to \"Staff\" if left blank)."
+                                    : "Enter the room number of the dormer."}
+                            </FieldDescription>
                             <FieldError />
                         </FieldLabel>
                         <FieldContent>
                             <Input
                                 type="text"
-                                placeholder="101"
-                                {...form.register("room", { required: true })}
+                                placeholder={roleType === "exempt" ? "e.g., Staff / Office" : "101"}
+                                {...form.register("room", { required: roleType === "active" })}
                                 className="w-full rounded-md border border-input bg-transparent px-3 py-2 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                             />
                         </FieldContent>
@@ -120,7 +167,9 @@ export function DormerAddForm({ trigger, onSuccess }: { trigger: React.ReactNode
                         </FieldContent>
                         <FieldError />
                         <FieldSeparator />
-                        <Button type="submit" className="ml-auto">Add Dormer</Button>
+                        <Button type="submit" className="ml-auto">
+                            {roleType === "exempt" ? "Add Exempt Evaluator" : "Add Dormer"}
+                        </Button>
                     </Field>
                 </form>
             </DialogContent>

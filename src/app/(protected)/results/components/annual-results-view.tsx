@@ -5,7 +5,7 @@ import { Dormer, EvaluationPeriod, Results, SchoolYear } from "@/types"
 import { createClient } from "@/lib/supabase/client"
 import { computeRankMap, getEvictionStatus } from "@/lib/ranking"
 import { getSchoolYearEvictedCount, saveSchoolYearEvictedCount } from "@/lib/evicted-count"
-import { isDormerActive, updateDormerStatus } from "@/lib/dormer-status"
+import { isDormerActive, isDormerExempt, updateDormerStatus } from "@/lib/dormer-status"
 import { getAnnualResultsEmail } from "@/lib/email-templates"
 import { downloadResultsCsv, printResultsReport } from "@/lib/export-results"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -152,6 +152,9 @@ export function AnnualResultsView({
 
                 for (const dormerId of allDormerIds) {
                     const dormer = dormers.find((d) => d.id === dormerId)
+                    if (dormer && isDormerExempt(dormer)) {
+                        continue
+                    }
                     if (dormer && !isDormerActive(dormer)) {
                         archivedSkipped++
                         continue

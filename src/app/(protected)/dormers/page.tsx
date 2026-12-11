@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client"
 import { columns } from "./columns";
 import { DormerAddForm } from "./components/dormer-add-form";
 import { DormerCsvImport } from "./components/dormer-csv-import";
-import { Upload, DoorOpen, UserMinus, UserCheck, Trash2, X } from "lucide-react";
+import { Upload, DoorOpen, UserMinus, UserCheck, ShieldCheck, Trash2, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDormerStatus, updateDormerStatus } from "@/lib/dormer-status";
 import type { RowSelectionState } from "@tanstack/react-table";
@@ -39,7 +39,7 @@ export default function DormersPage() {
     const [dormersAll, setDormersAll] = React.useState<Dormer[]>([])
     const [loading, setLoading] = React.useState(true)
     const [selectedRoom, setSelectedRoom] = React.useState<string>("all")
-    const [statusFilter, setStatusFilter] = React.useState<"active" | "archived" | "all">("active")
+    const [statusFilter, setStatusFilter] = React.useState<"active" | "exempt" | "archived" | "all">("active")
     const [searchTerm, setSearchTerm] = React.useState("")
     const [debouncedSearch, setDebouncedSearch] = React.useState("")
     const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
@@ -53,15 +53,16 @@ export default function DormersPage() {
         [rowSelection]
     )
 
-    const handleBulkStatus = async (status: "active" | "evicted") => {
+    const handleBulkStatus = async (status: "active" | "exempt" | "evicted") => {
         if (selectedDormerIds.length === 0) return
         setIsBulkUpdating(true)
+        const label = status === "exempt" ? "exempt (evaluator only)" : status
         try {
             const { savedToDb, missingColumn } = await updateDormerStatus(selectedDormerIds, status)
             if (savedToDb) {
-                toast.success(`Updated ${selectedDormerIds.length} dormer(s) to ${status}`)
+                toast.success(`Updated ${selectedDormerIds.length} person(s) to ${label}`)
             } else if (missingColumn) {
-                toast.success(`Updated ${selectedDormerIds.length} dormer(s) to ${status} (saved locally)`)
+                toast.success(`Updated ${selectedDormerIds.length} person(s) to ${label} (saved locally)`)
             } else {
                 toast.error("Failed to update dormer status")
                 return
@@ -183,7 +184,8 @@ export default function DormersPage() {
         return dormersAll.filter((d) => {
             const status = getDormerStatus(d)
             if (statusFilter === "active" && status !== "active") return false
-            if (statusFilter === "archived" && status === "active") return false
+            if (statusFilter === "exempt" && status !== "exempt") return false
+            if (statusFilter === "archived" && status !== "evicted" && status !== "inactive") return false
             if (selectedRoom && selectedRoom !== "all" && d.room !== selectedRoom) return false
             return true
         })
@@ -212,7 +214,11 @@ export default function DormersPage() {
         () => dormersAll.filter((d) => getDormerStatus(d) === "active").length,
         [dormersAll]
     )
-    const archivedCount = dormersAll.length - activeCount
+    const exemptCount = React.useMemo(
+        () => dormersAll.filter((d) => getDormerStatus(d) === "exempt").length,
+        [dormersAll]
+    )
+    const archivedCount = dormersAll.length - activeCount - exemptCount
 
     if (loading) {
         return (
@@ -259,6 +265,7 @@ export default function DormersPage() {
                 <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Dormers</h1>
                 <p className="text-sm text-muted-foreground mt-0.5">
                     {activeCount} active resident{activeCount !== 1 ? "s" : ""} across {rooms.length} room{rooms.length !== 1 ? "s" : ""}
+                    {exemptCount > 0 ? ` · ${exemptCount} exempt evaluator${exemptCount !== 1 ? "s" : ""}` : ""}
                     {archivedCount > 0 ? ` · ${archivedCount} archived` : ""}
                 </p>
             </div>
@@ -267,15 +274,16 @@ export default function DormersPage() {
                 <div className="flex flex-wrap items-center gap-2">
                     <Select
                         value={statusFilter}
-                        onValueChange={(v) => setStatusFilter(v as "active" | "archived" | "all")}
+                        onValueChange={(v) => setStatusFilter(v as "active" | "exempt" | "archived" | "all")}
                     >
-                        <SelectTrigger className="w-[140px]">
+                        <SelectTrigger className="w-[175px]">
                             <SelectValue placeholder="Status" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="active">Active Residents</SelectItem>
+                            <SelectItem value="exempt">Exempt (Evaluators)</SelectItem>
                             <SelectItem value="archived">Evicted / Former</SelectItem>
-                            <SelectItem value="all">All Dormers</SelectItem>
+                            <SelectItem value="all">All People</SelectItem>
                         </SelectContent>
                     </Select>
                     <Select value={selectedRoom} onValueChange={setSelectedRoom}>
@@ -334,6 +342,15 @@ export default function DormersPage() {
                         >
                             <DoorOpen className="h-3.5 w-3.5 mr-1.5" />
                             Move Room
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={isBulkUpdating}
+                            onClick={() => handleBulkStatus("exempt")}
+                        >
+                            <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-sky-600" />
+                            Mark Exempt
                         </Button>
                         <Button
                             size="sm"

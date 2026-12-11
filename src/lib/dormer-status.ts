@@ -3,16 +3,27 @@ import type { Dormer, DormerStatus } from "@/types";
 
 const STORAGE_PREFIX = "dormer_status_";
 
+const VALID_STATUSES = new Set<DormerStatus>([
+  "active",
+  "exempt",
+  "evicted",
+  "inactive",
+]);
+
+function isValidDormerStatus(val: unknown): val is DormerStatus {
+  return typeof val === "string" && VALID_STATUSES.has(val as DormerStatus);
+}
+
 export function getDormerStatus(dormer: Dormer | undefined | null): DormerStatus {
   if (!dormer) return "active";
 
-  if (dormer.status === "active" || dormer.status === "evicted" || dormer.status === "inactive") {
+  if (isValidDormerStatus(dormer.status)) {
     return dormer.status;
   }
 
   if (typeof window !== "undefined") {
     const stored = window.localStorage.getItem(`${STORAGE_PREFIX}${dormer.id}`);
-    if (stored === "active" || stored === "evicted" || stored === "inactive") {
+    if (isValidDormerStatus(stored)) {
       return stored;
     }
   }
@@ -20,8 +31,26 @@ export function getDormerStatus(dormer: Dormer | undefined | null): DormerStatus
   return "active";
 }
 
+/**
+ * Returns true if the dormer is an active resident who should be evaluated and ranked.
+ */
 export function isDormerActive(dormer: Dormer | undefined | null): boolean {
   return getDormerStatus(dormer) === "active";
+}
+
+/**
+ * Returns true if the person is exempt from being evaluated (e.g., Adviser, SA, Officer).
+ */
+export function isDormerExempt(dormer: Dormer | undefined | null): boolean {
+  return getDormerStatus(dormer) === "exempt";
+}
+
+/**
+ * Returns true if the person is eligible to act as an evaluator (`active` or `exempt`).
+ */
+export function canDormerEvaluate(dormer: Dormer | undefined | null): boolean {
+  const status = getDormerStatus(dormer);
+  return status === "active" || status === "exempt";
 }
 
 export async function updateDormerStatus(

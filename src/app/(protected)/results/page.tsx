@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client"
 import { storeResultsPerDormer } from '@/lib/store-results'
 import { computeRankMap, getEvictionStatus } from '@/lib/ranking'
 import { getSessionEvictedCount } from '@/lib/evicted-count'
-import { updateDormerStatus } from '@/lib/dormer-status'
+import { isDormerExempt, updateDormerStatus } from '@/lib/dormer-status'
 import { downloadResultsCsv, printResultsReport } from '@/lib/export-results'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -56,12 +56,22 @@ export default function ResultsPage() {
         [selectedPeriod]
     )
 
+    const exemptDormerIds = React.useMemo(
+        () => new Set(dormers.filter(isDormerExempt).map((d) => d.id)),
+        [dormers]
+    )
+
+    const eligibleResults = React.useMemo(
+        () => results.filter((r) => !exemptDormerIds.has(r.target_dormer_id)),
+        [results, exemptDormerIds]
+    )
+
     const evictedDormerIds = React.useMemo(() => {
         if (evictedCount <= 0) return []
-        return results
-            .filter((r) => getEvictionStatus(r.id, results, evictedCount).isEvicted)
+        return eligibleResults
+            .filter((r) => getEvictionStatus(r.id, eligibleResults, evictedCount).isEvicted)
             .map((r) => r.target_dormer_id)
-    }, [results, evictedCount])
+    }, [eligibleResults, evictedCount])
 
     const handleArchiveEvicted = async () => {
         if (evictedDormerIds.length === 0) return
@@ -192,7 +202,7 @@ export default function ResultsPage() {
     }, [dormers])
 
     const filteredAndSortedResults = React.useMemo(() => {
-        let processed = [...results]
+        let processed = [...eligibleResults]
 
         if (selectedRoom && selectedRoom !== "all") {
             processed = processed.filter(r => {
@@ -223,7 +233,7 @@ export default function ResultsPage() {
         })
 
         return processed
-    }, [results, selectedRoom, sortOrder, dormers, searchQuery])
+    }, [eligibleResults, selectedRoom, sortOrder, dormers, searchQuery])
 
     const getDormerInfo = (dormerId: string) => {
         const dormer = dormers.find(d => d.id === dormerId)
@@ -231,7 +241,7 @@ export default function ResultsPage() {
     }
 
     // Standard competition ranking (1, 1, 3...) for tied scores
-    const rankMap = React.useMemo(() => computeRankMap(results), [results])
+    const rankMap = React.useMemo(() => computeRankMap(eligibleResults), [eligibleResults])
 
     const getActualRank = (resultId: string) => {
         return rankMap.get(resultId) ?? 0
@@ -257,7 +267,7 @@ export default function ResultsPage() {
         const rows = filteredAndSortedResults.map((r) => {
             const d = getDormerInfo(r.target_dormer_id)
             const rank = getActualRank(r.id)
-            const { isEvicted, isTiedAtCutoff } = getEvictionStatus(r.id, results, evictedCount)
+            const { isEvicted, isTiedAtCutoff } = getEvictionStatus(r.id, eligibleResults, evictedCount)
             const status = isEvicted ? "Evicted" : isTiedAtCutoff ? "Tie at Cutoff" : "Retained"
             return [
                 rank,
@@ -280,7 +290,7 @@ export default function ResultsPage() {
         const rows = filteredAndSortedResults.map((r) => {
             const d = getDormerInfo(r.target_dormer_id)
             const rank = getActualRank(r.id)
-            const { isEvicted, isTiedAtCutoff } = getEvictionStatus(r.id, results, evictedCount)
+            const { isEvicted, isTiedAtCutoff } = getEvictionStatus(r.id, eligibleResults, evictedCount)
             const status = isEvicted ? "Evicted" : isTiedAtCutoff ? "Tie at Cutoff" : "Retained"
             return [
                 `#${rank}`,
@@ -352,7 +362,7 @@ export default function ResultsPage() {
                                     <BatchSendResults
                                         evaluationPeriodId={selectedPeriodId}
                                         results={filteredAndSortedResults}
-                                        allResults={results}
+                                        allResults={eligibleResults}
                                         dormers={dormers}
                                         getRank={getActualRank}
                                         evictedCount={evictedCount}
@@ -461,7 +471,7 @@ export default function ResultsPage() {
                                     const rank = getActualRank(result.id)
                                     const dormer = getDormerInfo(result.target_dormer_id)
                                     const isTopThree = rank <= 3
-                                    const { isEvicted, isTiedAtCutoff } = getEvictionStatus(result.id, results, evictedCount)
+                                    const { isEvicted, isTiedAtCutoff } = getEvictionStatus(result.id, eligibleResults, evictedCount)
 
                                     return (
                                         <div

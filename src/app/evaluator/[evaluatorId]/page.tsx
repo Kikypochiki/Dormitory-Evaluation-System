@@ -48,6 +48,7 @@ export default function EvaluatorPage() {
   const [loading, setLoading] = useState(true)
   const [isDormersLoading, setIsDormersLoading] = useState(true)
   const [dormers, setDormers] = useState<Dormer[]>([])
+  const [allDormersRaw, setAllDormersRaw] = useState<Dormer[]>([])
   const [searchQuery, setSearchQuery] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
   const [selectedDormer, setSelectedDormer] = useState<Dormer | null>(null)
@@ -238,7 +239,9 @@ export default function EvaluatorPage() {
           .from("dormers")
           .select("*")
         if (data) {
-          setDormers((data as Dormer[]).filter(isDormerActive))
+          const raw = data as Dormer[]
+          setAllDormersRaw(raw)
+          setDormers(raw.filter(isDormerActive))
         }
         if (error) {
           toast.error("Failed to fetch dormers.")
@@ -431,14 +434,25 @@ export default function EvaluatorPage() {
     }
   }
 
-  const totalToEvaluate = Math.max(0, dormers.length - (evaluatorDormerId ? 1 : 0))
-  const evaluatedCount = evaluatedDormers.filter((id) => id !== evaluatorDormerId).length
+  const targetDormers = useMemo(
+    () => dormers.filter((d) => d.id !== evaluatorDormerId),
+    [dormers, evaluatorDormerId]
+  )
+  const targetDormerIds = useMemo(
+    () => new Set(targetDormers.map((d) => d.id)),
+    [targetDormers]
+  )
+  const totalToEvaluate = targetDormers.length
+  const evaluatedCount = useMemo(
+    () => evaluatedDormers.filter((id) => targetDormerIds.has(id)).length,
+    [evaluatedDormers, targetDormerIds]
+  )
   const progressPercent =
     totalToEvaluate > 0 ? Math.min(100, Math.round((evaluatedCount / totalToEvaluate) * 100)) : 0
   const allCompleted = totalToEvaluate > 0 && evaluatedCount >= totalToEvaluate
   const evaluatorDormer = useMemo(
-    () => dormers.find((d) => d.id === evaluatorDormerId) ?? null,
-    [dormers, evaluatorDormerId]
+    () => allDormersRaw.find((d) => d.id === evaluatorDormerId) ?? null,
+    [allDormersRaw, evaluatorDormerId]
   )
 
   if (loading || isDormersLoading) {

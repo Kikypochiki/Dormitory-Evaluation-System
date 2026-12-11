@@ -7,6 +7,7 @@ import {
   ResultsPerCriteria,
 } from "@/types";
 import { createClient } from "@/lib/supabase/client";
+import { isDormerExempt } from "@/lib/dormer-status";
 
 /**
  * Computes a trimmed mean (Olympic scoring) to resist extreme "glaze" or "hate"
@@ -42,7 +43,9 @@ export async function storeResultsPerDormer(evaluationPeriodId: string) {
       .select("*");
 
     if (dormersError) throw dormersError;
-    const dormers = (dormersData ?? []) as Dormer[];
+    const dormers = ((dormersData ?? []) as Dormer[]).filter(
+      (d) => !isDormerExempt(d)
+    );
 
     const { data: periodCriteriaData, error: periodCriteriaError } =
       await supabase

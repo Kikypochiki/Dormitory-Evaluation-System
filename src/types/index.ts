@@ -1,4 +1,4 @@
-export type DormerStatus = 'active' | 'evicted' | 'inactive';
+export type DormerStatus = 'active' | 'exempt' | 'evicted' | 'inactive';
 
 export type Dormer = {
     id: string;

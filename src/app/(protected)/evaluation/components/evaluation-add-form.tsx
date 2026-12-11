@@ -21,7 +21,7 @@ import { useForm } from "react-hook-form"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { saveSessionEvictedCount } from "@/lib/evicted-count"
-import { isDormerActive } from "@/lib/dormer-status"
+import { canDormerEvaluate, isDormerExempt } from "@/lib/dormer-status"
 import { SchoolYear, Dormer } from "@/types"
 import React from "react"
 import { CalendarPlus, Users, Search, CheckCircle2, ArrowRight, ArrowLeft, Save, X, Plus } from "lucide-react"
@@ -84,7 +84,7 @@ export function EvaluationAddForm({ trigger, onSuccess }: { trigger: React.React
             console.error("Error fetching dormers:", error)
             setDormers([])
         } else {
-            setDormers((data as Dormer[]).filter(isDormerActive))
+            setDormers((data as Dormer[]).filter(canDormerEvaluate))
         }
         setIsLoadingDormers(false)
     }, [supabase])
@@ -533,8 +533,13 @@ export function EvaluationAddForm({ trigger, onSuccess }: { trigger: React.React
                                                             />
                                                         </div>
                                                         <div>
-                                                            <div className="font-medium text-foreground">
-                                                                {dormer.first_name} {dormer.last_name}
+                                                            <div className="font-medium text-foreground flex items-center gap-2 flex-wrap">
+                                                                <span>{dormer.first_name} {dormer.last_name}</span>
+                                                                {isDormerExempt(dormer) && (
+                                                                    <Badge variant="outline" className="bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800 text-[10px] px-1.5 py-0">
+                                                                        Evaluator Only
+                                                                    </Badge>
+                                                                )}
                                                             </div>
                                                             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                                                                 <span>{dormer.email}</span>
